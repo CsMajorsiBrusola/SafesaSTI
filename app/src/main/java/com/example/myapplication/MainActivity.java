@@ -75,12 +75,7 @@ public class MainActivity extends AppCompatActivity {
                     float dx = (event.getRawX() + dX) - initialX;
                     float dy = (event.getRawY() + dY) - initialY;
 
-                    // Prevent dragging into the bottom dead-zone
-                    if (dy > 0) {
-                        dy = 0;
-                    }
-
-                    // Clamp distance to a smooth circular boundary
+                    // Full 360-degree circular clamp (no bottom wall)
                     float distance = (float) Math.hypot(dx, dy);
                     if (distance > maxDragRadius) {
                         float scale = maxDragRadius / distance;
@@ -94,10 +89,9 @@ public class MainActivity extends AppCompatActivity {
 
                     if (distance < previewThreshold) {
                         rootLayout.setBackgroundColor(Color.parseColor("#1E1E1E"));
-                        tvSwipeHint.setText("◄ Medical  |  ▲ Fire & Rescue |  Security ►");
+                        tvSwipeHint.setText("◄ Medical  |  ▲ Fire  |  Security ►");
                     } else {
-                        SOSMode hoveredMode = getModeFromAngle(dx, dy);
-                        updatePreviewUI(hoveredMode);
+                        updatePreviewUI(getModeFromAngle(dx, dy));
                     }
                     return true;
 
@@ -121,15 +115,15 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private SOSMode getModeFromAngle(float dx, float dy) {
-        // atan2 returns degrees from -180 to 180 (0 = Right, -90 = Straight Up, -180/180 = Left)
+        // Full 360° split into three equal 120° sectors
         double angle = Math.toDegrees(Math.atan2(dy, dx));
 
-        if (angle >= -135 && angle <= -45) {
-            return SOSMode.FIRERESCUE;      // Top 90-degree wedge
-        } else if (angle < -135 || angle > 135) {
-            return SOSMode.MEDICAL;   // Left wedge
+        if (angle >= -150 && angle < -30) {
+            return SOSMode.FIRERESCUE;      // Top 120° (-150° to -30°)
+        } else if (angle >= -30 && angle < 90) {
+            return SOSMode.SECURITY;  // Bottom-Right / Right 120° (-30° to +90°)
         } else {
-            return SOSMode.SECURITY;  // Right wedge
+            return SOSMode.MEDICAL;   // Bottom-Left / Left 120° (+90° to +180° & -180° to -150°)
         }
     }
 
