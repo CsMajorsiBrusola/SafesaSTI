@@ -18,6 +18,7 @@ import com.example.myapplication.model.SOSMode;
 import com.example.myapplication.ui.RadialDragController;
 import com.example.myapplication.ui.SOSThemeStyler;
 import com.example.myapplication.data.UserSessionManager;
+import com.example.myapplication.ui.AutoDismissNoticeController;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -35,6 +36,7 @@ public class MainActivity extends AppCompatActivity {
 
     private SOSMode activeMode = null;
     private AppState currentState = AppState.IDLE;
+    private AutoDismissNoticeController dispatchNoticeController;
 
 
     @Override
@@ -60,6 +62,8 @@ public class MainActivity extends AppCompatActivity {
         btnAction = findViewById(R.id.btnAction);
         sessionManager = new UserSessionManager(this);
         tvReporterInfo = findViewById(R.id.tvReporterInfo);
+        dispatchNoticeController = new AutoDismissNoticeController(cardConfirmation, 4000, this::resetToIdle);
+        dispatchNoticeController.attach();
 
         themeStyler = new SOSThemeStyler(rootLayout, tvSwipeHint, btnAction);
         voiceController = new VoiceRecorderController(btnRecord, tvRecordStatus);
@@ -96,6 +100,7 @@ public class MainActivity extends AppCompatActivity {
         layoutDraggableSOS.setVisibility(View.GONE);
         layoutReportingForm.setVisibility(View.VISIBLE);
         cardConfirmation.setVisibility(View.GONE);
+        btnAction.setVisibility(View.VISIBLE);
 
         themeStyler.applyReportingTheme(mode);
     }
@@ -106,10 +111,11 @@ public class MainActivity extends AppCompatActivity {
             if (currentState == AppState.REPORTING) {
                 currentState = AppState.CONFIRMATION;
                 layoutReportingForm.setVisibility(View.GONE);
+                btnAction.setVisibility(View.GONE);
                 cardConfirmation.setVisibility(View.VISIBLE);
-                btnAction.setText("Close");
-            } else if (currentState == AppState.CONFIRMATION) {
-                resetToIdle();
+
+                // Auto-close the entire confirmation card after 4 seconds, or close immediately when tapped
+                dispatchNoticeController.show();
             }
         });
     }
@@ -132,11 +138,15 @@ public class MainActivity extends AppCompatActivity {
         currentState = AppState.IDLE;
         activeMode = null;
 
+        if (dispatchNoticeController != null) {
+            dispatchNoticeController.cancel();
+        }
         voiceController.reset();
         themeStyler.applyIdleTheme();
 
         layoutReportingForm.setVisibility(View.GONE);
         cardConfirmation.setVisibility(View.GONE);
+        btnAction.setVisibility(View.GONE);
         layoutDraggableSOS.setVisibility(View.VISIBLE);
     }
 }

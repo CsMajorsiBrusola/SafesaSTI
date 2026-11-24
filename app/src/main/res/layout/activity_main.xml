@@ -11,22 +11,29 @@
     android:padding="24dp"
     android:visibility="visible">
 
-    <!-- Header Frame -->
-    <androidx.cardview.widget.CardView
-        android:id="@+id/cardHeader"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_alignParentTop="true"
-        app:cardBackgroundColor="#E6FFFFFF"
-        app:cardCornerRadius="12dp" />
+    <!-- Header Title -->
 
     <!-- Draggable SOS Section -->
+
     <RelativeLayout
         android:id="@+id/layoutDraggableSOS"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipChildren="false"
-        android:clipToPadding="false">
+        android:clipToPadding="false"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvHeaderTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="44dp"
+            android:gravity="center"
+            android:text="SWIPE RED BUTTON\n◄ MEDICAL  |  ▲ FIRE  |  SECURITY ►"
+            android:textColor="#FFFFFF"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            tools:ignore="HardcodedText" />
 
         <TextView
             android:id="@+id/btnSos"
@@ -50,98 +57,172 @@
             android:layout_marginEnd="24dp"
             android:layout_marginBottom="16dp"
             android:gravity="center"
-            android:text="Drag Left for Medical • Drag Up for Fire and Rescue • Drag Right for Security"
+            android:text="False reports will be subject to disciplinary action in accordance with school policies."
             android:textColor="#CCCCCC"
             android:textSize="14sp"
             tools:ignore="HardcodedText" />
     </RelativeLayout>
 
     <!-- Reporting Form Section -->
+
     <LinearLayout
+
         android:id="@+id/layoutReportingForm"
+
         android:layout_width="match_parent"
+
         android:layout_height="match_parent"
-        android:layout_below="@id/cardHeader"
+
         android:orientation="vertical"
-        android:visibility="gone">
+
+        android:visibility="visible">
+
 
         <androidx.cardview.widget.CardView
+
             android:layout_width="match_parent"
+
             android:layout_height="wrap_content"
+
             android:layout_marginTop="24dp"
+
             app:cardBackgroundColor="#D9FFFFFF"
+
             app:cardCornerRadius="12dp">
 
+
             <LinearLayout
+
                 android:layout_width="match_parent"
+
                 android:layout_height="wrap_content"
+
                 android:orientation="vertical"
+
                 android:padding="16dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Student Info:"
-                    android:textColor="#000000"
-                    android:textStyle="bold"
-                    tools:ignore="HardcodedText" />
 
                 <TextView
+
                     android:layout_width="wrap_content"
+
                     android:layout_height="wrap_content"
+
+                    android:text="Student Info:"
+
+                    android:textColor="#000000"
+
+                    android:textStyle="bold"
+
+                    tools:ignore="HardcodedText" />
+
+
+                <TextView
+
+                    android:layout_width="wrap_content"
+
+                    android:layout_height="wrap_content"
+
                     android:layout_marginTop="4dp"
+
                     android:text="Name: John Doe"
+
                     android:textColor="#444444" />
 
+
                 <TextView
+
                     android:id="@+id/tvReporterInfo"
+
                     android:layout_width="match_parent"
+
                     android:layout_height="wrap_content"
+
                     android:layout_marginBottom="12dp"
+
                     android:text="Reporter ID: Loading..."
+
                     android:textColor="#444444"
+
                     android:textSize="14sp"
+
                     android:textStyle="bold"
+
                     tools:ignore="HardcodedText" />
 
+
             </LinearLayout>
+
         </androidx.cardview.widget.CardView>
 
+
         <androidx.cardview.widget.CardView
+
             android:layout_width="match_parent"
+
             android:layout_height="0dp"
+
             android:layout_marginTop="24dp"
+
             android:layout_marginBottom="24dp"
+
             android:layout_weight="1"
+
             app:cardBackgroundColor="#FFFFFF"
+
             app:cardCornerRadius="16dp">
 
+
             <LinearLayout
+
                 android:layout_width="match_parent"
+
                 android:layout_height="match_parent"
+
                 android:gravity="center"
+
                 android:orientation="vertical"
+
                 android:padding="16dp">
 
+
                 <ImageButton
+
                     android:id="@+id/btnRecord"
+
                     android:layout_width="64dp"
+
                     android:layout_height="64dp"
+
                     android:background="@drawable/bg_circle_gray"
+
                     android:contentDescription="Record Voice"
+
                     android:src="@android:drawable/ic_btn_speak_now"
+
                     tools:ignore="HardcodedText" />
 
+
                 <TextView
+
                     android:id="@+id/tvRecordStatus"
+
                     android:layout_width="wrap_content"
+
                     android:layout_height="wrap_content"
+
                     android:layout_marginTop="12dp"
+
                     android:text="Tap icon to record voice message"
+
                     android:textColor="#000000"
+
                     android:textStyle="bold"
+
                     tools:ignore="HardcodedText" />
+
             </LinearLayout>
+
         </androidx.cardview.widget.CardView>
 
         <Button
@@ -153,7 +234,10 @@
             android:textColor="#FFFFFF"
             android:textSize="18sp"
             android:textStyle="bold"
+            android:visibility="visible"
             tools:ignore="HardcodedText" />
+
+
     </LinearLayout>
 
     <!-- Confirmation Panel -->
@@ -162,7 +246,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_centerInParent="true"
-        android:visibility="visible"
+        android:visibility="gone"
         app:cardBackgroundColor="#FFFFFF"
         app:cardCornerRadius="16dp">
 
@@ -183,15 +267,20 @@
                 tools:ignore="HardcodedText" />
 
             <TextView
+                android:id="@+id/tvDispatchNotice"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Dispatchers have been notified about your report and will dispatch the appropriate response team to your location as soon as possible."
+                android:clickable="true"
+                android:focusable="true"
+                android:text="Dispatchers will dispatch the appropriate response team to your location as soon as possible.\n(Tap to dismiss)"
                 android:textAlignment="center"
                 android:textColor="#888888"
                 android:textSize="12sp"
                 tools:ignore="HardcodedText" />
         </LinearLayout>
     </androidx.cardview.widget.CardView>
+
+    <!-- Shared Action Button (Visible in both Reporting and Confirmation states) -->
 
 </RelativeLayout>
