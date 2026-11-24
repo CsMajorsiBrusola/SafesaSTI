@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/rootLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="#1E1E1E"
     android:clipChildren="false"
     android:clipToPadding="false"
-    android:background="#1E1E1E"
-    android:padding="24dp">
+    android:padding="24dp"
+    android:visibility="visible">
 
     <!-- Header Frame -->
     <androidx.cardview.widget.CardView
@@ -15,8 +17,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_alignParentTop="true"
-        app:cardCornerRadius="12dp"
-        app:cardBackgroundColor="#E6FFFFFF"/>
+        app:cardBackgroundColor="#E6FFFFFF"
+        app:cardCornerRadius="12dp" />
 
     <!-- Draggable SOS Section -->
     <RelativeLayout
@@ -36,7 +38,8 @@
             android:text="SOS"
             android:textColor="#FFFFFF"
             android:textSize="32sp"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            tools:ignore="HardcodedText" />
 
         <TextView
             android:id="@+id/tvSwipeHint"
@@ -49,7 +52,8 @@
             android:gravity="center"
             android:text="Drag Left for Medical • Drag Up for Fire and Rescue • Drag Right for Security"
             android:textColor="#CCCCCC"
-            android:textSize="14sp" />
+            android:textSize="14sp"
+            tools:ignore="HardcodedText" />
     </RelativeLayout>
 
     <!-- Reporting Form Section -->
@@ -65,8 +69,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            app:cardCornerRadius="12dp"
-            app:cardBackgroundColor="#D9FFFFFF">
+            app:cardBackgroundColor="#D9FFFFFF"
+            app:cardCornerRadius="12dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -79,26 +83,27 @@
                     android:layout_height="wrap_content"
                     android:text="Student Info:"
                     android:textColor="#000000"
-                    android:textStyle="bold" />
+                    android:textStyle="bold"
+                    tools:ignore="HardcodedText" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Name: Alex Morgan"
+                    android:text="Name: John Doe"
                     android:textColor="#444444" />
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:id="@+id/tvReporterInfo"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="ID: 2024-10892"
-                    android:textColor="#444444" />
+                    android:layout_marginBottom="12dp"
+                    android:text="Reporter ID: Loading..."
+                    android:textColor="#444444"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    tools:ignore="HardcodedText" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Predicted Room: Lab 402 (Schedule)"
-                    android:textColor="#444444" />
             </LinearLayout>
         </androidx.cardview.widget.CardView>
 
@@ -108,8 +113,8 @@
             android:layout_marginTop="24dp"
             android:layout_marginBottom="24dp"
             android:layout_weight="1"
-            app:cardCornerRadius="16dp"
-            app:cardBackgroundColor="#FFFFFF">
+            app:cardBackgroundColor="#FFFFFF"
+            app:cardCornerRadius="16dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -124,7 +129,8 @@
                     android:layout_height="64dp"
                     android:background="@drawable/bg_circle_gray"
                     android:contentDescription="Record Voice"
-                    android:src="@android:drawable/ic_btn_speak_now" />
+                    android:src="@android:drawable/ic_btn_speak_now"
+                    tools:ignore="HardcodedText" />
 
                 <TextView
                     android:id="@+id/tvRecordStatus"
@@ -133,7 +139,8 @@
                     android:layout_marginTop="12dp"
                     android:text="Tap icon to record voice message"
                     android:textColor="#000000"
-                    android:textStyle="bold" />
+                    android:textStyle="bold"
+                    tools:ignore="HardcodedText" />
             </LinearLayout>
         </androidx.cardview.widget.CardView>
 
@@ -145,7 +152,8 @@
             android:text="Send"
             android:textColor="#FFFFFF"
             android:textSize="18sp"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            tools:ignore="HardcodedText" />
     </LinearLayout>
 
     <!-- Confirmation Panel -->
@@ -154,9 +162,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_centerInParent="true"
-        android:visibility="gone"
-        app:cardCornerRadius="16dp"
-        app:cardBackgroundColor="#FFFFFF">
+        android:visibility="visible"
+        app:cardBackgroundColor="#FFFFFF"
+        app:cardCornerRadius="16dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -171,16 +179,18 @@
                 android:text="SOS Signal Has Been Sent"
                 android:textColor="#000000"
                 android:textSize="18sp"
-                android:textStyle="bold" />
+                android:textStyle="bold"
+                tools:ignore="HardcodedText" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Dispatchers and responders have been alerted to your room location."
+                android:text="Dispatchers have been notified about your report and will dispatch the appropriate response team to your location as soon as possible."
                 android:textAlignment="center"
                 android:textColor="#888888"
-                android:textSize="12sp" />
+                android:textSize="12sp"
+                tools:ignore="HardcodedText" />
         </LinearLayout>
     </androidx.cardview.widget.CardView>
 

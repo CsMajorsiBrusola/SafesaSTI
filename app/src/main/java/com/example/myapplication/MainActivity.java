@@ -17,9 +17,12 @@ import com.example.myapplication.model.AppState;
 import com.example.myapplication.model.SOSMode;
 import com.example.myapplication.ui.RadialDragController;
 import com.example.myapplication.ui.SOSThemeStyler;
+import com.example.myapplication.data.UserSessionManager;
 
 public class MainActivity extends AppCompatActivity {
 
+    private UserSessionManager sessionManager;
+    private TextView tvReporterInfo;
     private static final float DRAG_THRESHOLD = 150f;
 
     private RelativeLayout layoutDraggableSOS;
@@ -32,6 +35,7 @@ public class MainActivity extends AppCompatActivity {
 
     private SOSMode activeMode = null;
     private AppState currentState = AppState.IDLE;
+
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -54,6 +58,8 @@ public class MainActivity extends AppCompatActivity {
         ImageButton btnRecord = findViewById(R.id.btnRecord);
         TextView tvRecordStatus = findViewById(R.id.tvRecordStatus);
         btnAction = findViewById(R.id.btnAction);
+        sessionManager = new UserSessionManager(this);
+        tvReporterInfo = findViewById(R.id.tvReporterInfo);
 
         themeStyler = new SOSThemeStyler(rootLayout, tvSwipeHint, btnAction);
         voiceController = new VoiceRecorderController(btnRecord, tvRecordStatus);
@@ -78,9 +84,14 @@ public class MainActivity extends AppCompatActivity {
         voiceController.attach();
     }
 
+    @SuppressLint("SetTextI18n")
     private void enterReportingState(SOSMode mode) {
         activeMode = mode;
         currentState = AppState.REPORTING;
+
+        String userId = sessionManager.getUserId();
+        String userRole = sessionManager.getUserRole();
+        tvReporterInfo.setText(userRole + " ID: " + userId);
 
         layoutDraggableSOS.setVisibility(View.GONE);
         layoutReportingForm.setVisibility(View.VISIBLE);
