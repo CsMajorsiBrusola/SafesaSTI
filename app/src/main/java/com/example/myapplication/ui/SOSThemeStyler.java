@@ -10,7 +10,7 @@ import com.example.myapplication.model.SOSMode;
 public class SOSThemeStyler {
 
     private static final String IDLE_BG = "#1E1E1E";
-    private static final String IDLE_HINT = "Drag Left for Medical • Drag Up for Fire and Rescue • Drag Right for Security";
+    private static final String IDLE_HINT = "False reports will be subject to disciplinary action in accordance with school policies.";
 
     private final View rootLayout;
     private final TextView tvSwipeHint;

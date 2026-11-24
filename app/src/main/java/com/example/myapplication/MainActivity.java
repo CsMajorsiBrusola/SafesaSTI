@@ -2,6 +2,8 @@ package com.example.myapplication;
 
 import android.annotation.SuppressLint;
 import android.os.Bundle;
+import android.graphics.Rect;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageButton;
@@ -40,6 +42,28 @@ public class MainActivity extends AppCompatActivity {
 
 
     @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getAction() == MotionEvent.ACTION_DOWN
+                && cardConfirmation != null
+                && dispatchNoticeController != null
+                && cardConfirmation.getVisibility() == View.VISIBLE) {
+
+            Rect cardBounds = new Rect();
+            cardConfirmation.getGlobalVisibleRect(cardBounds);
+
+            if (!cardBounds.contains(
+                    (int) event.getRawX(),
+                    (int) event.getRawY())) {
+
+                dispatchNoticeController.dismiss();
+                return true;
+            }
+        }
+
+        return super.dispatchTouchEvent(event);
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
@@ -51,23 +75,40 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void bindAndInitializeControllers() {
-        RelativeLayout rootLayout = findViewById(R.id.rootLayout);
+        // Screen views used when switching between idle, reporting, and confirmation.
         layoutDraggableSOS = findViewById(R.id.layoutDraggableSOS);
         layoutReportingForm = findViewById(R.id.layoutReportingForm);
         cardConfirmation = findViewById(R.id.cardConfirmation);
-        TextView tvSwipeHint = findViewById(R.id.tvSwipeHint);
-        TextView btnSos = findViewById(R.id.btnSos);
-        ImageButton btnRecord = findViewById(R.id.btnRecord);
-        TextView tvRecordStatus = findViewById(R.id.tvRecordStatus);
         btnAction = findViewById(R.id.btnAction);
-        sessionManager = new UserSessionManager(this);
+
+        // Reporter details are filled in from the current session when the form opens.
         tvReporterInfo = findViewById(R.id.tvReporterInfo);
-        dispatchNoticeController = new AutoDismissNoticeController(cardConfirmation, 4000, this::resetToIdle);
+        sessionManager = new UserSessionManager(this);
+
+        // Closing the confirmation card or reaching its 11-second timeout returns to idle.
+        dispatchNoticeController = new AutoDismissNoticeController(
+                cardConfirmation, 5000, this::resetToIdle);
         dispatchNoticeController.attach();
 
-        themeStyler = new SOSThemeStyler(rootLayout, tvSwipeHint, btnAction);
-        voiceController = new VoiceRecorderController(btnRecord, tvRecordStatus);
-        RadialDragController dragController = new RadialDragController(btnSos, DRAG_THRESHOLD, new RadialDragController.DragListener() {
+        // The theme styler updates the screen during swipe previews and reporting.
+        RelativeLayout rootLayout = findViewById(R.id.rootLayout);
+        TextView swipeHint = findViewById(R.id.tvSwipeHint);
+        themeStyler = new SOSThemeStyler(rootLayout, swipeHint, btnAction);
+
+        // When recording completes, use the same submit button as manual submission.
+        ImageButton recordButton = findViewById(R.id.btnRecord);
+        TextView recordStatus = findViewById(R.id.tvRecordStatus);
+        voiceController = new VoiceRecorderController(
+                recordButton, recordStatus, 15_000, () -> {
+            if (currentState == AppState.REPORTING) {
+                btnAction.performClick();
+            }
+        });
+
+        // Dragging previews a mode. Triggering a mode opens the reporting form.
+        TextView sosButton = findViewById(R.id.btnSos);
+        RadialDragController dragController = new RadialDragController(
+                sosButton, DRAG_THRESHOLD, new RadialDragController.DragListener() {
             @Override
             public void onNeutralZone() {
                 themeStyler.applyPreviewNeutral();
@@ -84,6 +125,7 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        // Register the gesture and recording listeners after both controllers are set up.
         dragController.attach();
         voiceController.attach();
     }
@@ -141,12 +183,12 @@ public class MainActivity extends AppCompatActivity {
         if (dispatchNoticeController != null) {
             dispatchNoticeController.cancel();
         }
+
         voiceController.reset();
         themeStyler.applyIdleTheme();
 
         layoutReportingForm.setVisibility(View.GONE);
         cardConfirmation.setVisibility(View.GONE);
-        btnAction.setVisibility(View.GONE);
         layoutDraggableSOS.setVisibility(View.VISIBLE);
     }
 }

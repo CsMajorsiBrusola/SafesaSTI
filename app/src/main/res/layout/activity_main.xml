@@ -21,7 +21,7 @@
         android:layout_height="match_parent"
         android:clipChildren="false"
         android:clipToPadding="false"
-        android:visibility="gone">
+        android:visibility="visible">
 
         <TextView
             android:id="@+id/tvHeaderTitle"
@@ -75,7 +75,7 @@
 
         android:orientation="vertical"
 
-        android:visibility="visible">
+        android:visibility="gone">
 
 
         <androidx.cardview.widget.CardView
@@ -146,8 +146,6 @@
 
                     android:textSize="14sp"
 
-                    android:textStyle="bold"
-
                     tools:ignore="HardcodedText" />
 
 
@@ -155,6 +153,43 @@
 
         </androidx.cardview.widget.CardView>
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:background="#F5F5F5"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="What to say (keep it brief):"
+                android:textColor="#333333"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                tools:ignore="HardcodedText" />
+
+            <TextView
+                android:id="@+id/tvPromptLocation"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="1. Location: Room number, or nearby landmark (e.g., near parking)"
+                android:textColor="#555555"
+                android:textSize="12sp"
+                tools:ignore="HardcodedText" />
+
+            <TextView
+                android:id="@+id/tvPromptSituation"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="2. Situation: What is happening and if anyone is injured"
+                android:textColor="#555555"
+                android:textSize="12sp"
+                tools:ignore="HardcodedText" />
+        </LinearLayout>
 
         <androidx.cardview.widget.CardView
 
@@ -246,6 +281,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_centerInParent="true"
+        android:clickable="true"
+        android:focusable="true"
+        android:foreground="?attr/selectableItemBackground"
         android:visibility="gone"
         app:cardBackgroundColor="#FFFFFF"
         app:cardCornerRadius="16dp">

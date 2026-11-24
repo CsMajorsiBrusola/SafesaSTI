@@ -23,7 +23,7 @@
         android:layout_height="wrap_content"
         android:layout_marginBottom="32dp"
         android:gravity="center"
-        android:text="Enter your official ID number,, this will be used to verify your identity for emergency alerts."
+        android:text="Enter your official ID number and role, this will be used to verify your identity for emergency alerts."
         android:textColor="#CCCCCC"
         android:textSize="14sp"
         tools:ignore="HardcodedText" />
@@ -72,6 +72,17 @@
         android:textColor="#FFFFFF"
         android:textColorHint="#888888"
         tools:ignore="HardcodedText" />
+
+
+
+    <androidx.appcompat.widget.AppCompatButton
+        android:id="@+id/btnReadTerms"
+        style="?attr/borderlessButtonStyle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:text="Read and Accept Terms"
+        android:textAllCaps="false" />
 
     <Button
         android:id="@+id/btnContinue"
