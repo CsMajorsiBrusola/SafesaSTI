@@ -1,5 +1,6 @@
 package com.example.myapplication;
 
+import android.annotation.SuppressLint;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.MotionEvent;
@@ -21,7 +22,6 @@ public class MainActivity extends AppCompatActivity {
     private RelativeLayout layoutDraggableSOS;
     private LinearLayout layoutReportingForm;
     private CardView cardConfirmation;
-    private TextView tvHeaderTitle;
     private TextView tvSwipeHint;
     private TextView btnSos;
     private ImageButton btnRecord;
@@ -36,7 +36,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean isRecording = false;
     private boolean hasRecorded = false;
 
-    private static final float DRAG_THRESHOLD = 250f;
+    private static final float DRAG_THRESHOLD = 180f;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -58,9 +58,10 @@ public class MainActivity extends AppCompatActivity {
         setupReportingListeners();
     }
 
+    @SuppressLint({"ClickableViewAccessibility", "SetTextI18n"})
     private void setupDraggableButton() {
-        final float previewThreshold = 50f;
-        final float maxDragRadius = DRAG_THRESHOLD * 1.2f;
+        final float previewThreshold = 40f;
+        final float maxDragRadius = DRAG_THRESHOLD * 1.5f;
 
         btnSos.setOnTouchListener((v, event) -> {
             switch (event.getAction()) {
@@ -127,6 +128,7 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    @SuppressLint("SetTextI18n")
     private void updatePreviewUI(SOSMode mode) {
         if (mode == SOSMode.FIRERESCUE) {
             rootLayout.setBackgroundColor(Color.parseColor("#152B18"));
@@ -151,13 +153,16 @@ public class MainActivity extends AppCompatActivity {
         if (mode == SOSMode.MEDICAL) {
             currentState = AppState.MEDICAL_FORM;
             rootLayout.setBackgroundColor(Color.parseColor("#FFFFEB3B"));
-            tvHeaderTitle.setText("Medical SOS");
             btnAction.setBackgroundColor(Color.parseColor("#0055FF"));
             btnAction.setTextColor(Color.WHITE);
-        } else {
+        } else if (mode == SOSMode.FIRERESCUE) {
+            currentState = AppState.FIRERESCUE_FORM;
+            rootLayout.setBackgroundColor(Color.parseColor("#2E7D32"));
+            btnAction.setBackgroundColor(Color.parseColor("#FFFFEB3B"));
+            btnAction.setTextColor(Color.BLACK);
+        }else {
             currentState = AppState.SECURITY_FORM;
             rootLayout.setBackgroundColor(Color.parseColor("#0088CC"));
-            tvHeaderTitle.setText("SECURITY SOS");
             btnAction.setBackgroundColor(Color.parseColor("#FFFFEB3B"));
             btnAction.setTextColor(Color.BLACK);
         }
@@ -198,7 +203,6 @@ public class MainActivity extends AppCompatActivity {
         hasRecorded = false;
 
         rootLayout.setBackgroundColor(Color.parseColor("#1E1E1E"));
-        tvHeaderTitle.setText("SWIPE RED BUTTON\n◄ MEDICAL  |  SECURITY ►");
         tvRecordStatus.setText("Tap icon to record voice message");
         btnRecord.setBackgroundResource(R.drawable.bg_circle_gray);
 
