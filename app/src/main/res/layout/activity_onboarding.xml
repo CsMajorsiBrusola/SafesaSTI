@@ -14,7 +14,7 @@
         android:layout_marginBottom="8dp"
         android:text="WELCOME TO SAFE SA STI"
         android:textColor="#111827"
-        android:textSize="22sp"
+        android:textSize="26sp"
         android:textStyle="bold"
         tools:ignore="HardcodedText" />
 
