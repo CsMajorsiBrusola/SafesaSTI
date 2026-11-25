@@ -5,9 +5,9 @@
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
-        android:icon="@mipmap/ic_launcher"
-        android:label="My Application"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:icon="@drawable/safesasti_launcher_foreground"
+        android:label="Safe sa STI"
+        android:roundIcon="@drawable/safesasti_launcher_foreground"
         android:supportsRtl="true"
         android:theme="@style/Theme.MyApplication">
 
