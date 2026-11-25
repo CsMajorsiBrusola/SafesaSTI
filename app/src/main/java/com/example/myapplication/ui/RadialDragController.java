@@ -28,7 +28,7 @@ public class RadialDragController {
         this.draggableView = draggableView;
         this.dragThreshold = dragThreshold;
         this.previewThreshold = 40f;
-        this.maxDragRadius = dragThreshold * 1.2f;
+        this.maxDragRadius = dragThreshold * 1.5f;
         this.listener = listener;
     }
 

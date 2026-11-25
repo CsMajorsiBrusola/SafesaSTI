@@ -2,25 +2,25 @@ package com.example.myapplication;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.text.TextUtils;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.RadioGroup;
 
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.myapplication.data.UserSessionManager;
+import com.example.myapplication.model.OnboardingValidator;
+import com.example.myapplication.ui.OnboardingDialogController;
 
 public class OnboardingActivity extends AppCompatActivity {
 
     private static final String KEY_TERMS_ACCEPTED = "terms_accepted";
 
     private UserSessionManager sessionManager;
+    private OnboardingDialogController dialogController;
     private EditText etSpecialId;
     private RadioGroup rgRole;
-    private Button btnReadTerms;
     private boolean termsAccepted;
 
     @Override
@@ -34,62 +34,54 @@ public class OnboardingActivity extends AppCompatActivity {
         }
 
         setContentView(R.layout.activity_onboarding);
+        bindViewsAndControllers(savedInstanceState);
+    }
 
+    private void bindViewsAndControllers(Bundle savedInstanceState) {
         etSpecialId = findViewById(R.id.etSpecialId);
         rgRole = findViewById(R.id.rgRole);
-        btnReadTerms = findViewById(R.id.btnReadTerms);
+        Button btnReadTerms = findViewById(R.id.btnReadTerms);
         Button btnContinue = findViewById(R.id.btnContinue);
 
         termsAccepted = savedInstanceState != null
                 && savedInstanceState.getBoolean(KEY_TERMS_ACCEPTED);
-        updateTermsButton();
 
-        btnReadTerms.setOnClickListener(v -> showTerms());
-        btnContinue.setOnClickListener(v -> validateAndConfirm());
-    }
-
-    private void showTerms() {
-        AlertDialog.Builder dialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.terms_title)
-                .setMessage(R.string.terms_body);
-
-        if (termsAccepted) {
-            dialog.setPositiveButton(R.string.close_terms, null);
-        } else {
-            dialog.setNegativeButton(android.R.string.cancel, null);
-            dialog.setPositiveButton(R.string.agree_to_terms, (ignored, which) -> {
+        dialogController = new OnboardingDialogController(this, new OnboardingDialogController.OnboardingDialogListener() {
+            @Override
+            public void onTermsAccepted() {
                 termsAccepted = true;
-                updateTermsButton();
-                validateAndConfirm(); // Opens ID confirmation if the ID is valid.
-            });
-        }
+                validateAndConfirm();
+            }
 
-        dialog.show();
-    }
+            @Override
+            public void onDetailsConfirmed(String id, String role) {
+                sessionManager.saveUserSession(id, role);
+                navigateToMain();
+            }
 
-    private void updateTermsButton() {
-        btnReadTerms.setText(termsAccepted
-                ? R.string.terms_accepted
-                : R.string.read_and_accept_terms);
+            @Override
+            public void onDetailsRejected() {
+                etSpecialId.requestFocus();
+                etSpecialId.setSelection(etSpecialId.getText().length());
+            }
+        });
+
+        btnReadTerms.setOnClickListener(v -> dialogController.showTermsDialog(termsAccepted));
+        btnContinue.setOnClickListener(v -> validateAndConfirm());
     }
 
     private void validateAndConfirm() {
         String idInput = etSpecialId.getText().toString().trim();
+        String validationError = OnboardingValidator.validateId(idInput);
 
-        if (TextUtils.isEmpty(idInput)) {
-            etSpecialId.setError("Identification number is required");
-            etSpecialId.requestFocus();
-            return;
-        }
-
-        if (idInput.length() < 6) {
-            etSpecialId.setError("Please enter a valid identification number");
+        if (validationError != null) {
+            etSpecialId.setError(validationError);
             etSpecialId.requestFocus();
             return;
         }
 
         if (!termsAccepted) {
-            showTerms();
+            dialogController.showTermsDialog(false);
             return;
         }
 
@@ -97,26 +89,7 @@ public class OnboardingActivity extends AppCompatActivity {
                 ? "Teacher"
                 : "Student";
 
-        showIdConfirmation(idInput, selectedRole);
-    }
-
-    private void showIdConfirmation(String id, String role) {
-        String message = "You entered " + id + " as your identification number "
-                + "and selected " + role + " as your role. "
-                + "Are these details correct?";
-
-        new AlertDialog.Builder(this)
-                .setTitle("Confirm your identification details")
-                .setMessage(message)
-                .setNegativeButton("Go back", (dialog, which) -> {
-                    etSpecialId.requestFocus();
-                    etSpecialId.setSelection(etSpecialId.getText().length());
-                })
-                .setPositiveButton("Confirm", (dialog, which) -> {
-                    sessionManager.saveUserSession(id, role);
-                    navigateToMain();
-                })
-                .show();
+        dialogController.showIdConfirmationDialog(idInput, selectedRole);
     }
 
     @Override

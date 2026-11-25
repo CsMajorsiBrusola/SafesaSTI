@@ -13,5 +13,7 @@
         emergency.\n\n4. Do not submit prank, knowingly false, or unauthorized test reports. Submitting a report
         under a false student number may result in disciplinary action under applicable STI policies.\n\n5. If
         someone is in immediate danger, contact local emergency services as soon as it is safe to do so. Do not wait
-        for an app response before seeking urgent help.</string>
+        for an app response before seeking urgent help. \n\n6. Your data will be protected under the Data Privacy Act
+        of 2012 (Republic Act No. 10173)</string>
+    <string name="user_id_label">User ID</string>
 </resources>
