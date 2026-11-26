@@ -23,7 +23,7 @@
         android:layout_height="wrap_content"
         android:layout_marginBottom="32dp"
         android:gravity="center"
-        android:text="Enter your official ID number and role, You won't be able to change them afterward."
+        android:text="Enter your official ID number and role. You won't be able to change them afterward."
         android:textColor="#111827"
         android:textSize="14sp"
         tools:ignore="HardcodedText" />
@@ -52,7 +52,7 @@
             android:id="@+id/rbTeacher"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Teacher / Admin"
+            android:text="Faculty"
             android:textColor="#111827"
             android:textSize="16sp"
             android:textStyle="bold"
@@ -91,6 +91,7 @@
             android:paddingEnd="10dp"
             android:singleLine="true"
             android:textColor="#171717"
+            android:textColorHint="#696969 "
             android:textSize="16sp"
             tools:ignore="VisualLintTextFieldSize" />
 
