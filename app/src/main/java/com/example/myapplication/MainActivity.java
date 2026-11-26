@@ -8,6 +8,7 @@ import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
@@ -109,9 +110,30 @@ public class MainActivity extends AppCompatActivity {
     private void setupActionButton() {
         btnAction.setOnClickListener(v -> {
             if (currentState == AppState.REPORTING) {
+
+                // ADDED: Change state first to prevent recursive
+                // submission through onRecordingFinished()
                 currentState = AppState.CONFIRMATION;
 
-                // Restore the idle SOS background behind the dimmed popup dialog
+                // ADDED: Finish the recording if it is still ongoing
+                if (voiceController.isRecording()) {
+                    voiceController.finishRecording();
+                }
+
+                // ADDED: Check if the audio was successfully saved
+                if (!voiceController.hasRecordedAudio()) {
+
+                    // Return to reporting state if recording failed
+                    currentState = AppState.REPORTING;
+
+                    Toast.makeText(this,
+                            "Please record a valid voice message.",
+                            Toast.LENGTH_SHORT).show();
+
+                    return;
+                }
+
+                // Existing code: Restore the idle SOS background
                 themeStyler.applyIdleTheme();
                 layoutReportingForm.setVisibility(View.GONE);
                 btnAction.setVisibility(View.GONE);
@@ -149,9 +171,16 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+
+        // ADDED: Release recording resources
+        if (voiceController != null) {
+            voiceController.reset();
+        }
+
         if (confirmationDialog != null) {
             confirmationDialog.dismiss();
         }
+
         super.onDestroy();
     }
 }
