@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="20dp"
+    app:cardBackgroundColor="#FFFFFF"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <!-- Header -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Terms &amp; Conditions"
+            android:textColor="#252525"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            tools:ignore="HardcodedText" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginVertical="16dp"
+            android:background="#383838" />
+
+        <!-- Scrollable Terms Body -->
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="240dp"
+            android:fadeScrollbars="false"
+            android:scrollbarThumbVertical="@android:color/darker_gray">
+
+            <TextView
+                android:id="@+id/tvTermsBody"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:lineSpacingExtra="4dp"
+                android:text="1. Purpose of Use\nSAFEsaSTI is strictly for reporting genuine medical, security, and fire emergencies within STI College Ortigas-Cainta.\n\n2. Identity &amp; Schedule Verification\nYour Student or Faculty ID is used solely to verify campus affiliation and cross-reference active class schedules during an emergency.\n\n3. Voice Dispatch\nAudio recordings are transmitted directly to campus response teams to identify your exact room or nearby landmark.\n\n4. False Reports\nTriggering prank or false alarms is a serious offense and will result in disciplinary action under school policy."
+                android:textColor="#252525"
+                android:textSize="13sp"
+                tools:ignore="HardcodedText" />
+        </ScrollView>
+
+        <!-- Action Buttons -->
+        <LinearLayout
+            style="?android:attr/buttonBarStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:gravity="end"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnDeclineTerms"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:text="Close"
+                android:textColor="#252525"
+                android:textStyle="bold"
+                tools:ignore="HardcodedText" />
+
+            <Button
+                android:id="@+id/btnAcceptTerms"
+                style="?android:attr/buttonBarButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:backgroundTint="#007BA7"
+                android:paddingHorizontal="20dp"
+                android:text="I Agree"
+                android:textColor="#FFFFFF"
+                android:textStyle="bold"
+                tools:ignore="HardcodedText" />
+        </LinearLayout>
+    </LinearLayout>
+</androidx.cardview.widget.CardView>

@@ -1,7 +1,16 @@
 package com.example.myapplication.ui;
 
+import android.annotation.SuppressLint;
+import android.app.Dialog;
 import android.content.Context;
-import androidx.appcompat.app.AlertDialog;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.widget.Button;
+import android.widget.TextView;
+
 import com.example.myapplication.R;
 
 public class OnboardingDialogController {
@@ -20,43 +29,87 @@ public class OnboardingDialogController {
         this.listener = listener;
     }
 
+    @SuppressLint("SetTextI18n")
     public void showTermsDialog(boolean alreadyAccepted) {
-        AlertDialog.Builder dialog = new AlertDialog.Builder(context)
-                .setTitle(R.string.terms_title)
-                .setMessage(R.string.terms_body);
+        Dialog dialog = new Dialog(context);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_termsandconditions);
+
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            dialog.getWindow().setLayout(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+        }
+
+        Button btnClose = dialog.findViewById(R.id.btnDeclineTerms);
+        Button btnAccept = dialog.findViewById(R.id.btnAcceptTerms);
 
         if (alreadyAccepted) {
-            dialog.setPositiveButton(R.string.close_terms, null);
-        } else {
-            dialog.setNegativeButton(android.R.string.cancel, null);
-            dialog.setPositiveButton(R.string.agree_to_terms, (ignored, which) -> {
-                if (listener != null) {
-                    listener.onTermsAccepted();
-                }
-            });
+            btnAccept.setText("Accepted");
+            btnAccept.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#2E7D32")));
         }
+
+        btnClose.setOnClickListener(v -> dialog.dismiss());
+
+        btnAccept.setOnClickListener(v -> {
+            dialog.dismiss();
+            if (listener != null) {
+                listener.onTermsAccepted();
+            }
+        });
 
         dialog.show();
     }
 
     public void showIdConfirmationDialog(String id, String role) {
-        String message = "You entered " + id + " as your identification number "
-                + "and selected " + role + " as your role. "
-                + "Are these details correct?";
+        Dialog dialog = new Dialog(context);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_id_confirmation);
+        dialog.setCanceledOnTouchOutside(false);
 
-        new AlertDialog.Builder(context)
-                .setTitle("Confirm your identification details")
-                .setMessage(message)
-                .setNegativeButton("Go back", (dialog, which) -> {
-                    if (listener != null) {
-                        listener.onDetailsRejected();
-                    }
-                })
-                .setPositiveButton("Confirm", (dialog, which) -> {
-                    if (listener != null) {
-                        listener.onDetailsConfirmed(id, role);
-                    }
-                })
-                .show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            dialog.getWindow().setLayout(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+        }
+
+        TextView tvRole = dialog.findViewById(R.id.tvConfirmRole);
+        TextView tvId = dialog.findViewById(R.id.tvConfirmId);
+        Button btnEdit = dialog.findViewById(R.id.btnEditDetails);
+        Button btnConfirm = dialog.findViewById(R.id.btnConfirmDetails);
+
+        tvRole.setText(role);
+        tvId.setText(id);
+
+        btnEdit.setOnClickListener(v -> {
+            dialog.dismiss();
+            if (listener != null) {
+                listener.onDetailsRejected();
+            }
+        });
+
+        btnConfirm.setOnClickListener(v -> {
+            dialog.dismiss();
+            if (listener != null) {
+                listener.onDetailsConfirmed(id, role);
+            }
+        });
+
+        dialog.show();
+
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(
+                    new ColorDrawable(Color.TRANSPARENT)
+            );
+
+            dialog.getWindow().setLayout(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+        }
     }
 }
