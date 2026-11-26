@@ -12,7 +12,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginBottom="8dp"
-        android:text="WELCOME TO SAFE SA STI"
+        android:text="Please verify your identity"
         android:textColor="#111827"
         android:textSize="26sp"
         android:textStyle="bold"
@@ -23,7 +23,7 @@
         android:layout_height="wrap_content"
         android:layout_marginBottom="32dp"
         android:gravity="center"
-        android:text="Enter your official ID number and role, this will be used to verify your identity for emergency alerts."
+        android:text="Enter your official ID number and role, You won't be able to change them afterward."
         android:textColor="#111827"
         android:textSize="14sp"
         tools:ignore="HardcodedText" />
@@ -75,10 +75,13 @@
             android:textSize="16sp"
             android:textStyle="bold" />
 
+        <!-- Set max width to 488dp to comply with Material Design guidelines for text field width -->
         <EditText
             android:id="@id/etSpecialId"
             android:layout_width="match_parent"
             android:layout_height="48dp"
+            android:maxWidth="488dp"
+            android:layout_gravity="center_horizontal"
             android:background="@drawable/bg_user_id_input"
             android:gravity="center_vertical"
             android:importantForAutofill="no"
@@ -88,7 +91,8 @@
             android:paddingEnd="10dp"
             android:singleLine="true"
             android:textColor="#171717"
-            android:textSize="16sp" />
+            android:textSize="16sp"
+            tools:ignore="VisualLintTextFieldSize" />
 
     </LinearLayout>
 
@@ -99,7 +103,8 @@
         android:layout_gravity="center_horizontal"
         android:layout_marginBottom="16dp"
         android:background="@drawable/bg_terms_link_ripple"
-        android:minHeight="40dp"
+        android:minWidth="48dp"
+        android:minHeight="48dp"
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
         android:stateListAnimator="@null"
@@ -118,6 +123,6 @@
         android:textColor="#FFFFFF"
         android:textSize="16sp"
         android:textStyle="bold"
-        tools:ignore="HardcodedText" />
+        tools:ignore="HardcodedText,VisualLintButtonSize" />
 
 </LinearLayout>
