@@ -30,6 +30,8 @@
         android:visibility="visible">
 
         <!-- Header Section -->
+
+        <!-- Draggable SOS Section -->
         <TextView
             android:id="@+id/tvHeaderTitle"
             android:layout_width="match_parent"
@@ -42,7 +44,6 @@
             android:textStyle="bold"
             tools:ignore="HardcodedText" />
 
-        <!-- Draggable SOS Section -->
         <TextView
             android:id="@+id/btnSos"
             android:layout_width="160dp"
