@@ -1,21 +1,26 @@
 package com.example.myapplication.model;
 
-import android.text.TextUtils;
-
 public class OnboardingValidator {
 
-    private static final int REQUIRED_ID_LENGTH = 10;
-
-    public static String validateId(String rawInput) {
-        if (TextUtils.isEmpty(rawInput)) {
-            return "Identification number is required";
+    public static String validateStudentId(String id) {
+        if (id.isEmpty()) {
+            return "Student ID is required.";
         }
-
-        String trimmed = rawInput.trim();
-        if (!trimmed.matches("\\d{" + REQUIRED_ID_LENGTH + "}")) {
-            return "Please enter a valid 9-digit identification number";
+        // Keep your existing STI student ID regex/length check here
+        if (!id.matches("\\d{11}")) {
+            return "Enter a valid 11-digit Student ID.";
         }
+        return null;
+    }
 
-        return null; // Valid
+    public static String validateTeacherId(String id) {
+        if (id.isEmpty()) {
+            return "Employee ID is required.";
+        }
+        // Adjust regex/format to match STI faculty/employee IDs
+        if (!id.matches("[A-Z]{3}\\d{4}")) {
+            return "Enter a valid Employee ID.";
+        }
+        return null;
     }
 }
