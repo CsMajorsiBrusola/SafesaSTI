@@ -92,8 +92,8 @@ public class MainActivity extends AppCompatActivity {
 
         // The theme styler updates the screen during swipe previews and reporting.
         RelativeLayout rootLayout = findViewById(R.id.rootLayout);
-        TextView swipeHint = findViewById(R.id.tvSwipeHint);
-        themeStyler = new SOSThemeStyler(rootLayout, swipeHint, btnAction);
+        TextView HeaderHint = findViewById(R.id.tvHeaderTitle);
+        themeStyler = new SOSThemeStyler(rootLayout, HeaderHint, btnAction);
 
         // When recording completes, use the same submit button as manual submission.
         ImageButton recordButton = findViewById(R.id.btnRecord);

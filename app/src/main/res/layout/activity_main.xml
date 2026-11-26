@@ -11,18 +11,25 @@
     android:padding="24dp"
     android:visibility="visible">
 
-    <!-- Header Title -->
 
-    <!-- Draggable SOS Section -->
+
+
 
     <RelativeLayout
         android:id="@+id/layoutDraggableSOS"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="12dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
         android:clipChildren="false"
         android:clipToPadding="false"
         android:visibility="visible">
 
+        <!-- Header Section -->
         <TextView
             android:id="@+id/tvHeaderTitle"
             android:layout_width="match_parent"
@@ -35,6 +42,7 @@
             android:textStyle="bold"
             tools:ignore="HardcodedText" />
 
+        <!-- Draggable SOS Section -->
         <TextView
             android:id="@+id/btnSos"
             android:layout_width="160dp"
@@ -48,8 +56,9 @@
             android:textStyle="bold"
             tools:ignore="HardcodedText" />
 
+        <!-- Footer Section -->
         <TextView
-            android:id="@+id/tvSwipeHint"
+            android:id="@+id/tvFooterWarning"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_alignParentBottom="true"
@@ -58,8 +67,11 @@
             android:layout_marginBottom="16dp"
             android:gravity="center"
             android:text="False reports will be subject to disciplinary action in accordance with school policies."
-            android:textColor="#CCCCCC"
+            android:textColor="#BDBDBD"
             android:textSize="14sp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
             tools:ignore="HardcodedText" />
     </RelativeLayout>
 

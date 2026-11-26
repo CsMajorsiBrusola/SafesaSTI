@@ -18,7 +18,7 @@ public enum UserRole {
     ),
     TEACHER(
             "Teacher",
-            "e.g., ORT1234",
+            "e.g. ORT1234",
             "Faculty ID is required.",
             InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
             new InputFilter[]{ new InputFilter.AllCaps(), new InputFilter.LengthFilter(7) }
