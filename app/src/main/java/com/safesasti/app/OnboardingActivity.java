@@ -4,27 +4,33 @@ import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.widget.Button;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.splashscreen.SplashScreen;
+import android.util.Log;
 
+import com.safesasti.app.data.SchoolDirectoryRepository;
 import com.safesasti.app.data.UserSessionManager;
 import com.safesasti.app.model.UserRole;
 import com.safesasti.app.ui.OnboardingDialogController;
 import com.safesasti.app.ui.OnboardingFormController;
+import com.safesasti.app.ui.VerificationDialogController;
 
 public class OnboardingActivity extends AppCompatActivity {
 
     private static final String KEY_TERMS_ACCEPTED = "terms_accepted";
-
+    private VerificationDialogController verificationDialogController;
     private UserSessionManager sessionManager;
     private OnboardingFormController formController;
     private OnboardingDialogController dialogController;
     private boolean termsAccepted;
     private boolean autoProceedAfterTerms;
+    private SchoolDirectoryRepository schoolDirectoryRepository;
+    private boolean isVerifying = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -32,6 +38,19 @@ public class OnboardingActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
 
         sessionManager = new UserSessionManager(this);
+        if (sessionManager.isUserRegistered()) {
+            navigateToMain();
+            return;
+        }
+
+        setContentView(R.layout.activity_onboarding);
+
+        schoolDirectoryRepository = new SchoolDirectoryRepository();
+
+        initControllers(savedInstanceState);
+
+        sessionManager = new UserSessionManager(this);
+
         if (sessionManager.isUserRegistered()) {
             navigateToMain();
             return;
@@ -60,6 +79,8 @@ public class OnboardingActivity extends AppCompatActivity {
                 findViewById(R.id.rgRole)
         );
 
+        verificationDialogController = new VerificationDialogController(this);
+
         dialogController = new OnboardingDialogController(this, new OnboardingDialogController.OnboardingDialogListener() {
             @Override
             public void onTermsAccepted() {
@@ -72,8 +93,7 @@ public class OnboardingActivity extends AppCompatActivity {
 
             @Override
             public void onDetailsConfirmed(String id, String role) {
-                sessionManager.saveUserSession(id, role);
-                navigateToMain();
+                verifySchoolDirectory(id, role);
             }
 
             @Override
@@ -125,5 +145,104 @@ public class OnboardingActivity extends AppCompatActivity {
     private void navigateToMain() {
         startActivity(new Intent(this, MainActivity.class));
         finish();
+    }
+
+    private void verifySchoolDirectory(String id, String role) {
+
+        if (isVerifying) return;
+
+        isVerifying = true;
+
+        verificationDialogController.showLoading();
+
+        long startTime = SystemClock.elapsedRealtime();
+        long minimumLoadingTime = 800;
+
+        schoolDirectoryRepository.findById(id)
+                .addOnSuccessListener(this, document -> {
+
+                    long elapsed = SystemClock.elapsedRealtime() - startTime;
+                    long remaining = Math.max(0, minimumLoadingTime - elapsed);
+
+                    verificationHandler.postDelayed(() -> {
+
+                        if (!document.exists()) {
+
+                            verificationDialogController.showFailure(
+                                    "Identification number not found."
+                            );
+
+                            dismissVerificationDialog();
+
+                        } else if (!role.equals(document.getString("role"))) {
+
+                            verificationDialogController.showFailure(
+                                    "Identification number and role do not match."
+                            );
+
+                            dismissVerificationDialog();
+
+                        } else {
+
+                            verificationDialogController.showSuccess();
+
+                            verificationHandler.postDelayed(() -> {
+
+                                verificationDialogController.dismiss();
+
+                                sessionManager.saveUserSession(id, role);
+
+                                isVerifying = false;
+
+                                navigateToMain();
+
+                            }, 700);
+                        }
+
+                    }, remaining);
+
+                })
+                .addOnFailureListener(this, e -> {
+
+                    long elapsed = SystemClock.elapsedRealtime() - startTime;
+                    long remaining = Math.max(0, minimumLoadingTime - elapsed);
+
+                    verificationHandler.postDelayed(() -> {
+
+                        Log.e("SchoolDirectory", "Verification failed", e);
+
+                        verificationDialogController.showFailure(
+                                "Unable to verify your details. Please try again."
+                        );
+
+                        dismissVerificationDialog();
+
+                    }, remaining);
+                });
+    }
+
+    private final android.os.Handler verificationHandler =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+
+    private void dismissVerificationDialog() {
+
+        verificationHandler.postDelayed(() -> {
+
+            verificationDialogController.dismiss();
+            isVerifying = false;
+
+        }, 1500);
+    }
+
+    @Override
+    protected void onDestroy() {
+
+        verificationHandler.removeCallbacksAndMessages(null);
+
+        if (verificationDialogController != null) {
+            verificationDialogController.dismiss();
+        }
+
+        super.onDestroy();
     }
 }
