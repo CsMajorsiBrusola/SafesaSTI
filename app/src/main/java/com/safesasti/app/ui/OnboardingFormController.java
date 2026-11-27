@@ -1,11 +1,11 @@
-package com.example.myapplication.ui;
+package com.safesasti.app.ui;
 
 import android.widget.EditText;
 import android.widget.RadioGroup;
 
 import androidx.annotation.Nullable;
 
-import com.example.myapplication.model.UserRole;
+import com.safesasti.app.model.UserRole;
 
 public class OnboardingFormController {
 

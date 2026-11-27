@@ -1,11 +1,11 @@
-package com.example.myapplication.ui;
+package com.safesasti.app.ui;
 
 import android.annotation.SuppressLint;
 import android.graphics.Color;
 import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
-import com.example.myapplication.model.SOSMode;
+import com.safesasti.app.model.SOSMode;
 
 public class SOSThemeStyler {
 

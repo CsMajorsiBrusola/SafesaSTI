@@ -1,4 +1,4 @@
-package com.example.myapplication;
+package com.safesasti.app;
 
 import android.Manifest;
 import android.content.Intent;
@@ -11,10 +11,10 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.splashscreen.SplashScreen;
 
-import com.example.myapplication.data.UserSessionManager;
-import com.example.myapplication.model.UserRole;
-import com.example.myapplication.ui.OnboardingDialogController;
-import com.example.myapplication.ui.OnboardingFormController;
+import com.safesasti.app.data.UserSessionManager;
+import com.safesasti.app.model.UserRole;
+import com.safesasti.app.ui.OnboardingDialogController;
+import com.safesasti.app.ui.OnboardingFormController;
 
 public class OnboardingActivity extends AppCompatActivity {
 

@@ -1,4 +1,4 @@
-package com.example.myapplication;
+package com.safesasti.app;
 
 import android.content.Context;
 

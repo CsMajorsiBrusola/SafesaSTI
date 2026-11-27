@@ -1,4 +1,4 @@
-package com.example.myapplication.model;
+package com.safesasti.app.model;
 
 import android.graphics.Color;
 

@@ -1,4 +1,4 @@
-package com.example.myapplication.data;
+package com.safesasti.app.data;
 
 import android.content.Context;
 import android.content.SharedPreferences;

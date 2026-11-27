@@ -1,4 +1,4 @@
-package com.example.myapplication.ui;
+package com.safesasti.app.ui;
 
 import android.annotation.SuppressLint;
 import android.app.Dialog;
@@ -11,7 +11,7 @@ import android.view.Window;
 import android.widget.Button;
 import android.widget.TextView;
 
-import com.example.myapplication.R;
+import com.safesasti.app.R;
 
 public class OnboardingDialogController {
 

@@ -1,4 +1,4 @@
-package com.example.myapplication.model;
+package com.safesasti.app.model;
 
 import android.text.InputFilter;
 import android.text.InputType;
@@ -6,7 +6,7 @@ import android.text.InputType;
 import androidx.annotation.IdRes;
 import androidx.annotation.Nullable;
 
-import com.example.myapplication.R;
+import com.safesasti.app.R;
 
 public enum UserRole {
     STUDENT(
@@ -17,7 +17,7 @@ public enum UserRole {
             new InputFilter[]{ new InputFilter.LengthFilter(11) }
     ),
     TEACHER(
-            "Teacher",
+            "Faculty",
             "e.g. ORT1234",
             "Faculty ID is required.",
             InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,

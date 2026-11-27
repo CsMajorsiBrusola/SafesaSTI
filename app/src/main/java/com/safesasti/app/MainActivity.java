@@ -1,4 +1,4 @@
-package com.example.myapplication;
+package com.safesasti.app;
 
 import android.annotation.SuppressLint;
 import android.os.Bundle;
@@ -13,12 +13,12 @@ import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.example.myapplication.audio.VoiceRecorderController;
-import com.example.myapplication.model.AppState;
-import com.example.myapplication.model.SOSMode;
-import com.example.myapplication.ui.RadialDragController;
-import com.example.myapplication.ui.SOSConfirmationDialogController;
-import com.example.myapplication.ui.SOSThemeStyler;
+import com.safesasti.app.audio.VoiceRecorderController;
+import com.safesasti.app.model.AppState;
+import com.safesasti.app.model.SOSMode;
+import com.safesasti.app.ui.RadialDragController;
+import com.safesasti.app.ui.SOSConfirmationDialogController;
+import com.safesasti.app.ui.SOSThemeStyler;
 
 public class MainActivity extends AppCompatActivity {
 

@@ -1,4 +1,4 @@
-package com.example.myapplication.ui;
+package com.safesasti.app.ui;
 
 import android.app.Dialog;
 import android.content.Context;
@@ -9,7 +9,7 @@ import android.os.Looper;
 import android.view.ViewGroup;
 import android.view.Window;
 
-import com.example.myapplication.R;
+import com.safesasti.app.R;
 
 public class SOSConfirmationDialogController {
 

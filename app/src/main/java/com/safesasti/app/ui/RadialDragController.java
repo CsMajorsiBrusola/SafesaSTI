@@ -1,10 +1,10 @@
-package com.example.myapplication.ui;
+package com.safesasti.app.ui;
 
 import android.annotation.SuppressLint;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
-import com.example.myapplication.model.SOSMode;
+import com.safesasti.app.model.SOSMode;
 
 public class RadialDragController {
 
