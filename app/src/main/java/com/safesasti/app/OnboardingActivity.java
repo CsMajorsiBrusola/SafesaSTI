@@ -4,6 +4,8 @@ import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.widget.Button;
 import android.widget.Toast;
@@ -11,10 +13,11 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.splashscreen.SplashScreen;
-import android.util.Log;
 
-import com.safesasti.app.data.SchoolDirectoryRepository;
+import com.google.firebase.auth.FirebaseAuth;
+import com.safesasti.app.data.OtpApiRepository;
 import com.safesasti.app.data.UserSessionManager;
+import com.safesasti.app.model.OtpRequestResult;
 import com.safesasti.app.model.UserRole;
 import com.safesasti.app.ui.OnboardingDialogController;
 import com.safesasti.app.ui.OnboardingFormController;
@@ -23,40 +26,49 @@ import com.safesasti.app.ui.VerificationDialogController;
 public class OnboardingActivity extends AppCompatActivity {
 
     private static final String KEY_TERMS_ACCEPTED = "terms_accepted";
+
+    private static final long MINIMUM_LOADING_TIME = 800;
+    private static final long FAILURE_DISPLAY_TIME = 1500;
+
     private VerificationDialogController verificationDialogController;
-    private UserSessionManager sessionManager;
     private OnboardingFormController formController;
     private OnboardingDialogController dialogController;
+
+    private FirebaseAuth firebaseAuth;
+    private OtpApiRepository otpApiRepository;
+
     private boolean termsAccepted;
     private boolean autoProceedAfterTerms;
-    private SchoolDirectoryRepository schoolDirectoryRepository;
     private boolean isVerifying = false;
+
+    private final Handler verificationHandler =
+            new Handler(Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+
         SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
 
-        sessionManager = new UserSessionManager(this);
-        if (sessionManager.isUserRegistered()) {
-            navigateToMain();
-            return;
-        }
+        firebaseAuth = FirebaseAuth.getInstance();
 
-        setContentView(R.layout.activity_onboarding);
-
-        schoolDirectoryRepository = new SchoolDirectoryRepository();
-
-        initControllers(savedInstanceState);
-
-        sessionManager = new UserSessionManager(this);
+        // Check for an existing authenticated session
+        UserSessionManager sessionManager =
+                new UserSessionManager(this);
 
         if (sessionManager.isUserRegistered()) {
             navigateToMain();
             return;
         }
 
+        if (firebaseAuth.getCurrentUser() != null) {
+            sessionManager.clearSession();
+        }
+
         setContentView(R.layout.activity_onboarding);
+
+        otpApiRepository = new OtpApiRepository();
+
         initControllers(savedInstanceState);
 
         // Request microphone permission if not already granted
@@ -71,6 +83,7 @@ public class OnboardingActivity extends AppCompatActivity {
     }
 
     private void initControllers(Bundle savedInstanceState) {
+
         termsAccepted = savedInstanceState != null
                 && savedInstanceState.getBoolean(KEY_TERMS_ACCEPTED);
 
@@ -79,33 +92,49 @@ public class OnboardingActivity extends AppCompatActivity {
                 findViewById(R.id.rgRole)
         );
 
-        verificationDialogController = new VerificationDialogController(this);
+        verificationDialogController =
+                new VerificationDialogController(this);
 
-        dialogController = new OnboardingDialogController(this, new OnboardingDialogController.OnboardingDialogListener() {
-            @Override
-            public void onTermsAccepted() {
-                termsAccepted = true;
-                if (autoProceedAfterTerms) {
-                    autoProceedAfterTerms = false;
-                    validateAndConfirm();
+        dialogController = new OnboardingDialogController(
+                this,
+                new OnboardingDialogController.OnboardingDialogListener() {
+
+                    @Override
+                    public void onTermsAccepted() {
+
+                        termsAccepted = true;
+
+                        if (autoProceedAfterTerms) {
+
+                            autoProceedAfterTerms = false;
+                            validateAndConfirm();
+                        }
+                    }
+
+                    @Override
+                    public void onDetailsConfirmed(
+                            String id,
+                            String role
+                    ) {
+
+                        requestOtp(id, role);
+                    }
+
+                    @Override
+                    public void onDetailsRejected() {
+
+                        formController.focusEndOfInput();
+                    }
                 }
-            }
-
-            @Override
-            public void onDetailsConfirmed(String id, String role) {
-                verifySchoolDirectory(id, role);
-            }
-
-            @Override
-            public void onDetailsRejected() {
-                formController.focusEndOfInput();
-            }
-        });
+        );
 
         Button btnReadTerms = findViewById(R.id.btnReadTerms);
         Button btnContinue = findViewById(R.id.btnContinue);
 
         btnReadTerms.setOnClickListener(v -> {
+
+            if (isVerifying) return;
+
             autoProceedAfterTerms = false;
             dialogController.showTermsDialog(termsAccepted);
         });
@@ -114,40 +143,46 @@ public class OnboardingActivity extends AppCompatActivity {
     }
 
     private void validateAndConfirm() {
+
+        if (isVerifying) return;
+
         UserRole role = formController.getSelectedRole();
+
         if (role == null) {
-            Toast.makeText(this, "Please select whether you are a Student or Teacher.", Toast.LENGTH_SHORT).show();
+
+            Toast.makeText(
+                    this,
+                    "Please select whether you are a Student or Faculty member.",
+                    Toast.LENGTH_SHORT
+            ).show();
+
             return;
         }
 
         String idInput = formController.getIdInput();
         String validationError = role.validate(idInput);
+
         if (validationError != null) {
+
             formController.showInputError(validationError);
             return;
         }
 
         if (!termsAccepted) {
+
             autoProceedAfterTerms = true;
             dialogController.showTermsDialog(false);
+
             return;
         }
 
-        dialogController.showIdConfirmationDialog(idInput, role.label);
+        dialogController.showIdConfirmationDialog(
+                idInput,
+                role.label
+        );
     }
 
-    @Override
-    protected void onSaveInstanceState(@NonNull Bundle outState) {
-        super.onSaveInstanceState(outState);
-        outState.putBoolean(KEY_TERMS_ACCEPTED, termsAccepted);
-    }
-
-    private void navigateToMain() {
-        startActivity(new Intent(this, MainActivity.class));
-        finish();
-    }
-
-    private void verifySchoolDirectory(String id, String role) {
+    private void requestOtp(String id, String role) {
 
         if (isVerifying) return;
 
@@ -156,82 +191,148 @@ public class OnboardingActivity extends AppCompatActivity {
         verificationDialogController.showLoading();
 
         long startTime = SystemClock.elapsedRealtime();
-        long minimumLoadingTime = 800;
 
-        schoolDirectoryRepository.findById(id)
-                .addOnSuccessListener(this, document -> {
+        otpApiRepository.requestOtp(
+                id,
+                role,
+                new OtpApiRepository.ApiCallback<>() {
 
-                    long elapsed = SystemClock.elapsedRealtime() - startTime;
-                    long remaining = Math.max(0, minimumLoadingTime - elapsed);
+                    @Override
+                    public void onSuccess(OtpRequestResult result) {
 
-                    verificationHandler.postDelayed(() -> {
+                        runAfterMinimumLoading(startTime, () -> {
 
-                        if (!document.exists()) {
+                            if (!result.success) {
 
-                            verificationDialogController.showFailure(
-                                    "Identification number not found."
-                            );
+                                String message = result.message.isEmpty()
+                                        ? "Unable to verify your details."
+                                        : result.message;
 
-                            dismissVerificationDialog();
+                                showVerificationFailure(message);
 
-                        } else if (!role.equals(document.getString("role"))) {
+                                return;
+                            }
 
-                            verificationDialogController.showFailure(
-                                    "Identification number and role do not match."
-                            );
+                            // Ensure the backend returned valid OTP details
+                            if (result.requestId.isEmpty()
+                                    || result.maskedEmail.isEmpty()) {
 
-                            dismissVerificationDialog();
+                                showVerificationFailure(
+                                        "Invalid verification response. "
+                                                + "Please try again."
+                                );
 
-                        } else {
+                                return;
+                            }
 
-                            verificationDialogController.showSuccess();
+                            verificationDialogController.dismiss();
 
-                            verificationHandler.postDelayed(() -> {
+                            isVerifying = false;
 
-                                verificationDialogController.dismiss();
+                            navigateToOtp(id, role, result);
+                        });
+                    }
 
-                                sessionManager.saveUserSession(id, role);
+                    @Override
+                    public void onFailure(String message) {
 
-                                isVerifying = false;
-
-                                navigateToMain();
-
-                            }, 700);
-                        }
-
-                    }, remaining);
-
-                })
-                .addOnFailureListener(this, e -> {
-
-                    long elapsed = SystemClock.elapsedRealtime() - startTime;
-                    long remaining = Math.max(0, minimumLoadingTime - elapsed);
-
-                    verificationHandler.postDelayed(() -> {
-
-                        Log.e("SchoolDirectory", "Verification failed", e);
-
-                        verificationDialogController.showFailure(
-                                "Unable to verify your details. Please try again."
+                        runAfterMinimumLoading(startTime, () ->
+                                showVerificationFailure(message)
                         );
-
-                        dismissVerificationDialog();
-
-                    }, remaining);
-                });
+                    }
+                }
+        );
     }
 
-    private final android.os.Handler verificationHandler =
-            new android.os.Handler(android.os.Looper.getMainLooper());
+    private void runAfterMinimumLoading(
+            long startTime,
+            Runnable action
+    ) {
+
+        if (isFinishing() || isDestroyed()) return;
+
+        long elapsed = SystemClock.elapsedRealtime() - startTime;
+
+        long remaining = Math.max(
+                0,
+                MINIMUM_LOADING_TIME - elapsed
+        );
+
+        verificationHandler.postDelayed(() -> {
+
+            if (isFinishing() || isDestroyed()) return;
+
+            action.run();
+
+        }, remaining);
+    }
+
+    private void showVerificationFailure(String message) {
+
+        verificationDialogController.showFailure(message);
+
+        dismissVerificationDialog();
+    }
 
     private void dismissVerificationDialog() {
 
         verificationHandler.postDelayed(() -> {
 
+            if (isFinishing() || isDestroyed()) return;
+
             verificationDialogController.dismiss();
+
             isVerifying = false;
 
-        }, 1500);
+        }, FAILURE_DISPLAY_TIME);
+    }
+
+    private void navigateToOtp(
+            String id,
+            String role,
+            OtpRequestResult result
+    ) {
+
+        Intent intent = new Intent(this, OtpActivity.class);
+
+        intent.putExtra(OtpActivity.EXTRA_ID, id);
+        intent.putExtra(OtpActivity.EXTRA_ROLE, role);
+        intent.putExtra(
+                OtpActivity.EXTRA_MASKED_EMAIL,
+                result.maskedEmail
+        );
+
+        intent.putExtra(
+                OtpActivity.EXTRA_REQUEST_ID,
+                result.requestId
+        );
+
+        intent.putExtra(
+                OtpActivity.EXTRA_EXPIRES_IN,
+                result.expiresIn
+        );
+
+        intent.putExtra(
+                OtpActivity.EXTRA_RESEND_AFTER,
+                result.resendAfter
+        );
+
+        startActivity(intent);
+    }
+
+    private void navigateToMain() {
+
+        startActivity(new Intent(this, MainActivity.class));
+
+        finish();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+
+        super.onSaveInstanceState(outState);
+
+        outState.putBoolean(KEY_TERMS_ACCEPTED, termsAccepted);
     }
 
     @Override
@@ -240,6 +341,7 @@ public class OnboardingActivity extends AppCompatActivity {
         verificationHandler.removeCallbacksAndMessages(null);
 
         if (verificationDialogController != null) {
+
             verificationDialogController.dismiss();
         }
 
