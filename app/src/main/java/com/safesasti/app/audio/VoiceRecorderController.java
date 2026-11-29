@@ -228,11 +228,7 @@ public class VoiceRecorderController {
 
         if (success) {
 
-            tvRecordStatus.setText("Voice Message Recorded ✓");
-
-            Toast.makeText(context,
-                    "Recording saved in Music/SOS",
-                    Toast.LENGTH_SHORT).show();
+            tvRecordStatus.setText("Voice Message Recorded");
 
             if (listener != null) {
                 listener.onRecordingFinished();
