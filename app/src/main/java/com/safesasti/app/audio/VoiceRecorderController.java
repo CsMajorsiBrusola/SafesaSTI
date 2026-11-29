@@ -11,9 +11,10 @@ import android.util.Log;
 import android.widget.ImageButton;
 import android.widget.TextView;
 import android.widget.Toast;
-
+import com.safesasti.app.ui.AudioWaveformView;
 import com.safesasti.app.R;
 
+import java.util.Locale;
 import java.io.File;
 import java.io.IOException;
 
@@ -31,15 +32,33 @@ public class VoiceRecorderController {
 
     private static final String TAG = "VoiceRecorder";
 
+    // Interval between microphone amplitude samples.
+    private static final long SAMPLE_INTERVAL_MS = 80;
+
+    // Minimum recording duration required before submission is permitted.
+    private static final long MIN_RECORDING_DURATION_MS = 1_000;
+
     /**
-     * Notifies the calling activity when a voice recording
-     * has been successfully completed.
+     * Notifies the calling activity of recording state changes
+     * and automatic report submission requests.
+     *
+     * Allows the activity to manage submission button availability
+     * without directly controlling the audio recording process.
      */
     public interface RecordingListener {
 
         /**
-         * Called after recording finishes and the resulting
-         * audio file passes basic file validation.
+         * Called when the recording state changes and the
+         * availability of report submission needs to be updated.
+         *
+         * @param canSubmit True when recording can be finalized
+         *                  or a completed audio file is available.
+         */
+        void onSubmissionAvailabilityChanged(boolean canSubmit);
+
+        /**
+         * Called when automatic submission is requested and
+         * the resulting audio file passes basic file validation.
          */
         void onRecordingFinished();
     }
@@ -47,6 +66,8 @@ public class VoiceRecorderController {
     // Recording interface components and configuration.
     private final ImageButton btnRecord;
     private final TextView tvRecordStatus;
+    private final TextView tvRecordingTimer;
+    private final AudioWaveformView audioWaveform;
     private final long maxDurationMillis;
     private final RecordingListener listener;
     private final Context context;
@@ -59,6 +80,10 @@ public class VoiceRecorderController {
     private boolean isRecording = false;
     private boolean hasRecorded = false;
 
+    // Tracks whether the current recording has reached
+    // the minimum duration required for submission.
+    private boolean canSubmit = false;
+
     // Reference to the temporary recording in private application storage.
     private File audioFile;
 
@@ -66,19 +91,26 @@ public class VoiceRecorderController {
      * Initializes the voice recording controller with its required
      * UI components, recording duration, and completion callback.
      *
-     * @param btnRecord Button used to initiate voice recording.
-     * @param tvRecordStatus TextView displaying recording status.
+     * @param btnRecord Button used to start or stop voice recording.
+     * @param tvRecordStatus TextView displaying recording errors.
+     * @param tvRecordingTimer TextView displaying elapsed recording time.
+     * @param audioWaveform View displaying live microphone amplitude.
      * @param maxDurationMillis Maximum recording duration in milliseconds.
-     * @param listener Callback invoked after successful recording.
+     * @param listener Callback for submission availability changes
+     *                 and automatic report submission requests.
      */
     public VoiceRecorderController(
             ImageButton btnRecord,
             TextView tvRecordStatus,
+            TextView tvRecordingTimer,
+            AudioWaveformView audioWaveform,
             long maxDurationMillis,
             RecordingListener listener) {
 
         this.btnRecord = btnRecord;
         this.tvRecordStatus = tvRecordStatus;
+        this.tvRecordingTimer = tvRecordingTimer;
+        this.audioWaveform = audioWaveform;
         this.maxDurationMillis = maxDurationMillis;
         this.listener = listener;
         this.context = btnRecord.getContext();
@@ -87,17 +119,70 @@ public class VoiceRecorderController {
     /**
      * Registers the recording button's click listener.
      *
-     * Prevents another recording from starting while
-     * an existing recording is in progress.
+     * Starts a new voice recording when inactive and finalizes
+     * the recording for immediate report submission when active.
      */
     public void attach() {
 
         btnRecord.setOnClickListener(v -> {
 
-            if (!isRecording) {
+            if (isRecording) {
+
+                // Finalize the recording and initiate report submission.
+                finishRecording(true);
+
+            } else {
+
                 startTimedRecording();
             }
         });
+    }
+
+    /**
+     * Updates the recording button icon according to
+     * the current recording state.
+     *
+     * Preserves the emergency category's background and icon
+     * tint while updating the drawable and accessibility description.
+     *
+     * @param recording True when voice recording is active.
+     */
+    private void updateRecordingIcon(boolean recording) {
+
+        if (recording) {
+
+            btnRecord.setImageResource(R.drawable.ic_stop);
+            btnRecord.setContentDescription("Stop recording");
+
+        } else {
+
+            btnRecord.setImageResource(R.drawable.ic_microphone);
+            btnRecord.setContentDescription("Record voice message");
+        }
+    }
+
+    /**
+     * Updates report submission availability and notifies
+     * the calling activity when the availability changes.
+     *
+     * Prevents redundant callbacks during repeated timer updates.
+     *
+     * @param available True when report submission is permitted.
+     */
+    private void updateSubmissionAvailability(boolean available) {
+
+        // Ignore repeated updates with the same availability.
+        if (canSubmit == available) {
+            return;
+        }
+
+        canSubmit = available;
+
+        // Notify the activity of the updated submission availability.
+        if (listener != null) {
+
+            listener.onSubmissionAvailabilityChanged(canSubmit);
+        }
     }
 
     /**
@@ -105,9 +190,10 @@ public class VoiceRecorderController {
      * microphone permission.
      *
      * Removes previous recordings, initializes the audio recorder,
-     * updates the recording interface, and starts the countdown timer.
+     * activates the waveform, and starts the recording timer.
      *
-     * Recording automatically finishes when the timer expires.
+     * Recording automatically finishes when the configured
+     * maximum duration expires.
      */
     @SuppressLint("SetTextI18n")
     private void startTimedRecording() {
@@ -126,9 +212,19 @@ public class VoiceRecorderController {
             return;
         }
 
+        // Disable submission until sufficient audio has been captured.
+        updateSubmissionAvailability(false);
+
         // Remove the previous recording before creating another.
         hasRecorded = false;
         deleteAudioFile();
+
+        // Restore the timer and waveform before starting a recording.
+        updateRecordingTimer(0);
+        audioWaveform.reset();
+
+        // Clear previous recording errors.
+        tvRecordStatus.setText("");
 
         try {
 
@@ -149,45 +245,128 @@ public class VoiceRecorderController {
 
         isRecording = true;
 
-        // Disable the recording button to prevent overlapping recordings.
+        // Display the stop icon while voice recording is active.
+        updateRecordingIcon(true);
+
+        // Temporarily disable manual stopping until the minimum
+        // recording duration has been reached.
         btnRecord.setEnabled(false);
-        btnRecord.setBackgroundResource(R.drawable.bg_circle_red);
+
+        // Activate the live waveform.
+        audioWaveform.setActive(true);
 
         // Remove any existing countdown before starting another.
         cancelTimer();
 
         countDownTimer = new CountDownTimer(
-                maxDurationMillis, 1000) {
+                maxDurationMillis,
+                SAMPLE_INTERVAL_MS) {
 
             /**
-             * Updates the recording countdown every second.
+             * Updates the elapsed recording time, samples microphone
+             * amplitude, and enables submission once the minimum
+             * recording duration has been reached.
              *
              * @param millisUntilFinished Remaining recording duration.
              */
             @Override
             public void onTick(long millisUntilFinished) {
 
-                // Round up to display the remaining whole seconds.
-                long secondsLeft =
-                        (millisUntilFinished + 999) / 1000;
+                if (!isRecording) {
+                    return;
+                }
 
-                tvRecordStatus.setText(
-                        "Recording voice message... "
-                                + secondsLeft + "s"
-                );
+                // Calculate elapsed time from the remaining duration.
+                long elapsedMillis =
+                        maxDurationMillis - millisUntilFinished;
+
+                updateRecordingTimer(elapsedMillis);
+
+                // Retrieve the latest microphone amplitude.
+                sampleAudioAmplitude();
+
+                // Enable manual stopping and submission once sufficient
+                // recording time has elapsed.
+                if (elapsedMillis >= MIN_RECORDING_DURATION_MS
+                        && !canSubmit) {
+
+                    btnRecord.setEnabled(true);
+                    updateSubmissionAvailability(true);
+                }
             }
 
             /**
-             * Automatically finalizes the recording when
-             * the configured recording duration expires.
+             * Automatically finalizes and submits the recording when
+             * the configured maximum recording duration expires.
              */
             @Override
             public void onFinish() {
 
-                finishRecording();
+                if (!isRecording) {
+                    return;
+                }
+
+                // Display the maximum elapsed recording duration.
+                updateRecordingTimer(maxDurationMillis);
+
+                // Ensure finalization is permitted even if intermediate
+                // countdown updates were delayed.
+                updateSubmissionAvailability(true);
+
+                // Automatically submit after the maximum recording duration.
+                finishRecording(true);
             }
 
         }.start();
+    }
+
+    /**
+     * Updates the recording timer using the elapsed recording duration.
+     *
+     * Formats the elapsed time as minutes and seconds (MM:SS).
+     *
+     * @param elapsedMillis Elapsed recording duration in milliseconds.
+     */
+    private void updateRecordingTimer(long elapsedMillis) {
+
+        long totalSeconds = Math.max(0, elapsedMillis) / 1000;
+
+        long minutes = totalSeconds / 60;
+        long seconds = totalSeconds % 60;
+
+        String formattedTime = String.format(
+                Locale.US,
+                "%02d:%02d",
+                minutes,
+                seconds
+        );
+
+        tvRecordingTimer.setText(formattedTime);
+    }
+
+    /**
+     * Retrieves the latest microphone amplitude from MediaRecorder
+     * and forwards it to the live waveform view.
+     *
+     * Amplitude sampling is performed only while recording is active.
+     * Sampling failures do not interrupt the emergency voice recording.
+     */
+    private void sampleAudioAmplitude() {
+
+        if (!isRecording || recorder == null) {
+            return;
+        }
+
+        try {
+
+            int amplitude = recorder.getMaxAmplitude();
+
+            audioWaveform.addAmplitude(amplitude);
+
+        } catch (RuntimeException e) {
+
+            Log.w(TAG, "Unable to sample audio amplitude", e);
+        }
     }
 
     /**
@@ -242,25 +421,47 @@ public class VoiceRecorderController {
     }
 
     /**
+     * Finalizes the active voice recording without triggering
+     * automatic report submission.
+     *
+     * Used when the calling activity needs to finalize the
+     * recording before submitting an emergency report.
+     */
+    public void finishRecording() {
+
+        finishRecording(false);
+    }
+
+    /**
      * Finalizes the active voice recording.
      *
      * Stops the countdown and audio recorder, releases recording
      * resources, validates the resulting file, and updates the UI.
      *
      * Notifies the recording listener only when the recording
-     * has completed successfully.
+     * has completed successfully and automatic submission is requested.
      *
-     * Can be triggered manually or automatically by the countdown timer.
+     * @param autoSubmit True to trigger automatic report submission
+     *                   after successful recording completion.
      */
     @SuppressLint("SetTextI18n")
-    public void finishRecording() {
+    private void finishRecording(boolean autoSubmit) {
 
         // Ignore repeated calls when no recording is active.
         if (!isRecording) {
             return;
         }
 
+        // Prevent premature finalization before the minimum
+        // recording duration has been reached.
+        if (!canSubmit) {
+            return;
+        }
+
         cancelTimer();
+
+        // Stop waveform updates when recording finishes.
+        audioWaveform.setActive(false);
 
         isRecording = false;
         boolean success = false;
@@ -288,19 +489,22 @@ public class VoiceRecorderController {
                 && audioFile.exists()
                 && audioFile.length() > 0;
 
-        // Restore the recording button to its inactive appearance.
+        // Restore the microphone icon and recording button interaction.
+        updateRecordingIcon(false);
         btnRecord.setEnabled(true);
-        btnRecord.setBackgroundResource(R.drawable.bg_circle_gray);
 
         hasRecorded = success;
 
+        // Permit submission only if the finalized audio file is valid.
+        updateSubmissionAvailability(success);
+
         if (success) {
 
-            tvRecordStatus.setText("Voice Message Recorded");
+            // Clear recording errors after successful completion.
+            tvRecordStatus.setText("");
 
-            // Notify the activity that the recording is ready
-            // for emergency report submission.
-            if (listener != null) {
+            // Notify the activity only when automatic submission is requested.
+            if (autoSubmit && listener != null) {
 
                 listener.onRecordingFinished();
             }
@@ -315,7 +519,6 @@ public class VoiceRecorderController {
             );
         }
     }
-
     /**
      * Resets the recording controller to its default state.
      *
@@ -354,15 +557,21 @@ public class VoiceRecorderController {
         // Remove both completed and incomplete temporary recordings.
         deleteAudioFile();
 
-        // Clear the recording state.
+        // Clear the recording state and submission availability.
         isRecording = false;
         hasRecorded = false;
+        updateSubmissionAvailability(false);
 
-        // Restore the default recording interface.
+        // Restore the default recording icon and button interaction.
+        updateRecordingIcon(false);
         btnRecord.setEnabled(true);
-        btnRecord.setBackgroundResource(R.drawable.bg_circle_gray);
 
-        tvRecordStatus.setText("Tap icon to record voice message");
+        // Reset the elapsed recording time and waveform history.
+        updateRecordingTimer(0);
+        audioWaveform.reset();
+
+        // Clear any previous recording errors.
+        tvRecordStatus.setText("");
     }
 
     /**
@@ -404,6 +613,22 @@ public class VoiceRecorderController {
     public boolean isRecording() {
 
         return isRecording;
+    }
+
+    /**
+     * Determines whether the current recording is ready
+     * for report submission.
+     *
+     * Returns true when an active recording has reached
+     * the minimum duration or a valid completed recording
+     * is available for submission.
+     *
+     * @return True if report submission is permitted.
+     */
+    public boolean canSubmitReport() {
+
+        return canSubmit
+                && (isRecording || hasRecordedAudio());
     }
 
     /**

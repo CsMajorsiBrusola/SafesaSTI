@@ -1,6 +1,8 @@
 package com.safesasti.app;
 
 import android.annotation.SuppressLint;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -23,6 +25,7 @@ import com.safesasti.app.ui.RadialDragController;
 import com.safesasti.app.ui.SOSConfirmationDialogController;
 import com.safesasti.app.ui.SOSThemeStyler;
 import com.safesasti.app.ui.VerificationDialogController;
+import com.safesasti.app.ui.AudioWaveformView;
 
 /**
  * Main activity responsible for managing the emergency reporting interface.
@@ -122,6 +125,7 @@ public class MainActivity extends AppCompatActivity {
      * the controllers responsible for emergency category selection,
      * theme management, voice recording, and confirmation dialogs.
      */
+    @SuppressLint("UseCompatTextViewDrawableApis")
     private void bindAndInitializeControllers() {
 
         layoutDraggableSOS = findViewById(R.id.layoutDraggableSOS);
@@ -137,29 +141,78 @@ public class MainActivity extends AppCompatActivity {
 
         RelativeLayout rootLayout = findViewById(R.id.rootLayout);
         TextView headerHint = findViewById(R.id.tvHeaderTitle);
+        TextView emergencyCategory = findViewById(R.id.tvEmergencyCategory);
+        TextView recordStatus = findViewById(R.id.tvRecordStatus);
+
+        // Bind the elapsed recording timer and live audio waveform.
+        TextView recordingTimer = findViewById(R.id.tvRecordingTimer);
+        AudioWaveformView audioWaveform = findViewById(R.id.viewAudioWaveform);
+
+        recordButton = findViewById(R.id.btnRecord);
+
+        // Configure the reusable back button for the dark reporting interface.
+        TextView btnBack = findViewById(R.id.btnBack);
+
+        btnBack.setTextColor(Color.WHITE);
+
+        btnBack.setCompoundDrawableTintList(
+                ColorStateList.valueOf(Color.WHITE)
+        );
+
+        // Reuse the existing system Back navigation behavior.
+        btnBack.setOnClickListener(
+                v -> getOnBackPressedDispatcher().onBackPressed()
+        );
 
         // Initialize the controller responsible for emergency category themes.
         themeStyler = new SOSThemeStyler(
                 rootLayout,
                 headerHint,
-                btnAction
+                btnAction,
+                emergencyCategory,
+                recordButton,
+                audioWaveform
         );
-
-        recordButton = findViewById(R.id.btnRecord);
-
-        TextView recordStatus = findViewById(R.id.tvRecordStatus);
 
         // Configure voice recording with a maximum duration of 15 seconds.
         voiceController = new VoiceRecorderController(
                 recordButton,
                 recordStatus,
+                recordingTimer,
+                audioWaveform,
                 15_000,
-                () -> {
+                new VoiceRecorderController.RecordingListener() {
 
-                    // Automatically submit when recording finishes,
-                    // provided a submission has not already started.
-                    if (currentState == AppState.REPORTING) {
-                        btnAction.performClick();
+                    /**
+                     * Updates the Send report button according to
+                     * the current recording submission availability.
+                     *
+                     * @param canSubmit True when audio is ready for submission.
+                     */
+                    @Override
+                    public void onSubmissionAvailabilityChanged(boolean canSubmit) {
+
+                        // Prevent recording callbacks from enabling submission
+                        // outside the reporting state.
+                        btnAction.setEnabled(
+                                currentState == AppState.REPORTING
+                                        && canSubmit
+                        );
+                    }
+
+                    /**
+                     * Initiates report submission after manual stopping
+                     * or automatic recording completion.
+                     *
+                     * Prevents overlapping submission requests.
+                     */
+                    @Override
+                    public void onRecordingFinished() {
+
+                        if (currentState == AppState.REPORTING) {
+
+                            submitEmergencyReport();
+                        }
                     }
                 }
         );
@@ -241,7 +294,8 @@ public class MainActivity extends AppCompatActivity {
         layoutReportingForm.setVisibility(View.VISIBLE);
         btnAction.setVisibility(View.VISIBLE);
 
-        btnAction.setEnabled(true);
+        // Require a voice recording before permitting report submission.
+        btnAction.setEnabled(false);
         recordButton.setEnabled(true);
 
         // Apply the theme associated with the selected emergency category.
@@ -249,16 +303,19 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * Configures the Send button to initiate report submission.
+     * Configures the Send report button to initiate submission.
      *
      * Submission is permitted only while the application is
-     * in the REPORTING state.
+     * in the REPORTING state and sufficient audio is available.
      */
     private void setupActionButton() {
 
         btnAction.setOnClickListener(v -> {
 
-            if (currentState == AppState.REPORTING) {
+            // Validate application state and recording availability.
+            if (currentState == AppState.REPORTING
+                    && voiceController.canSubmitReport()) {
+
                 submitEmergencyReport();
             }
         });
@@ -299,6 +356,9 @@ public class MainActivity extends AppCompatActivity {
      * Validates and submits the current emergency report
      * together with its recorded voice message.
      *
+     * Requires sufficient recording duration or a valid
+     * completed audio file before initiating submission.
+     *
      * Prevents overlapping submissions, manages loading feedback,
      * and delegates database operations to ReportRepository.
      */
@@ -306,6 +366,11 @@ public class MainActivity extends AppCompatActivity {
 
         // Reject submission attempts outside the reporting state.
         if (currentState != AppState.REPORTING) {
+            return;
+        }
+
+        // Ensure sufficient audio is available before submission.
+        if (!voiceController.canSubmitReport()) {
             return;
         }
 
@@ -322,9 +387,10 @@ public class MainActivity extends AppCompatActivity {
         }
 
         // Change state before finishing the recording to prevent
-        // the recording callback from initiating another submission.
+        // overlapping submission requests.
         currentState = AppState.SUBMITTING;
         btnAction.setEnabled(false);
+        recordButton.setEnabled(false);
 
         // Finalize the recording if Send is pressed manually.
         if (voiceController.isRecording()) {
@@ -335,7 +401,9 @@ public class MainActivity extends AppCompatActivity {
         if (!voiceController.hasRecordedAudio()) {
 
             currentState = AppState.REPORTING;
-            btnAction.setEnabled(true);
+
+            // Restore button availability according to recording state.
+            btnAction.setEnabled(voiceController.canSubmitReport());
             recordButton.setEnabled(true);
 
             Toast.makeText(
@@ -348,6 +416,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         // Prevent recording changes while submission is in progress.
+        // Recording finalization may have restored button interaction.
         recordButton.setEnabled(false);
 
         // Display loading feedback and monitor submission duration.
@@ -431,6 +500,9 @@ public class MainActivity extends AppCompatActivity {
      * Restores the reporting interface while retaining the
      * original report ID and recorded audio for another attempt.
      *
+     * Enables submission only when a valid recording
+     * remains available.
+     *
      * @param message Error message returned by the repository.
      */
     private void handleSubmissionFailure(String message) {
@@ -442,7 +514,10 @@ public class MainActivity extends AppCompatActivity {
         // Preserve the current report and recording for manual retry.
         currentState = AppState.REPORTING;
 
-        btnAction.setEnabled(true);
+        // Allow submission retry only when valid audio remains available.
+        btnAction.setEnabled(voiceController.canSubmitReport());
+
+        // Allow another recording if the user chooses to replace the audio.
         recordButton.setEnabled(true);
 
         Toast.makeText(
@@ -502,6 +577,9 @@ public class MainActivity extends AppCompatActivity {
      * Clears the selected emergency category and report ID,
      * resets the recording controller, restores the default theme,
      * and displays the draggable SOS interface.
+     *
+     * Disables report submission until a new voice recording
+     * becomes available.
      */
     private void resetToIdle() {
 
@@ -518,8 +596,8 @@ public class MainActivity extends AppCompatActivity {
 
         themeStyler.applyIdleTheme();
 
-        // Restore button availability for the next emergency report.
-        btnAction.setEnabled(true);
+        // Require a new recording before permitting another submission.
+        btnAction.setEnabled(false);
         recordButton.setEnabled(true);
 
         btnAction.setVisibility(View.GONE);
