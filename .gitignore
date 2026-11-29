@@ -1,15 +1,47 @@
+
+# Gradle caches and build outputs
+.gradle/
+build/
+
+# Local machine configuration
+local.properties
+
+# Android Studio generated files
 *.iml
-.gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
+/.idea/caches/
+/.idea/libraries/
 /.idea/modules.xml
 /.idea/workspace.xml
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
+/.idea/shelf/
+/.idea/appInsightsSettings.xml
+/.idea/deploymentTargetSelector.xml
+/.idea/deviceManager.xml
+/.idea/planningMode.xml
+/.idea/studiobot.xml
+
+# Android build and capture artifacts
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+
+# Operating system files
 .DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
-local.properties
+Thumbs.db
+
+# Signing keys and configurations
+*.jks
+*.keystore
+keystore.properties
+key.properties
+
+# Environment variables and private credentials
+.env
+.env.*
+!.env.example
+secrets.properties
+service-account*.json
+*-firebase-adminsdk-*.json

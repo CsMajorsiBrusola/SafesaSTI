@@ -1,19 +1,4 @@
 <resources>
-    <string name="SafesaSTI">My Application</string>
-    <string name="terms_title">Safe sa STI Terms and Conditions</string>
     <string name="read_and_accept_terms">Read and accept terms</string>
-    <string name="agree_to_terms">I agree</string>
-    <string name="terms_accepted">Terms accepted</string>
-    <string name="close_terms">Close</string>
-    <string name="terms_required">Please accept the Terms and Conditions to continue.</string>
-    <string name="terms_body">1. Use Safe sa STI to report genuine emergencies or threats to safety.\n\n
-        2. Use your own official STI identification number and select your correct role. Do not use another
-        person’s ID or impersonate anyone.\n\n3. Describe what happened, where it happened, and whether anyone
-        needs immediate help. If you are unsure about a detail, say so. Include only information relevant to the
-        emergency.\n\n4. Do not submit prank, knowingly false, or unauthorized test reports. Submitting a report
-        under a false student number may result in disciplinary action under applicable STI policies.\n\n5. If
-        someone is in immediate danger, contact local emergency services as soon as it is safe to do so. Do not wait
-        for an app response before seeking urgent help. \n\n6. Your data will be protected under the Data Privacy Act
-        of 2012 (Republic Act No. 10173)</string>
     <string name="user_id_label">User ID</string>
 </resources>

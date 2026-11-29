@@ -4,7 +4,11 @@ plugins {
 }
 
 android {
+
+    // Application namespace.
     namespace = "com.safesasti.app"
+
+    // Android SDK used to compile the application.
     compileSdk {
         version = release(36) {
             minorApiLevel = 1
@@ -12,23 +16,35 @@ android {
     }
 
     defaultConfig {
+
+        // Unique application identifier.
         applicationId = "com.safesasti.app"
+
+        // Supported Android API levels.
         minSdk = 24
         //noinspection OldTargetApi
         targetSdk = 36
+
+        // Application version information.
         versionCode = 1
         versionName = "1.0"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Runner used for Android instrumented tests.
+        testInstrumentationRunner =
+            "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
         release {
+
+            // Keep release optimization disabled during development.
             optimization {
                 enable = false
             }
         }
     }
+
+    // Java source and target compatibility.
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
@@ -36,19 +52,28 @@ android {
 }
 
 dependencies {
-    implementation(libs.activity.ktx)
+
+    // AndroidX activity and interface components.
+    implementation(libs.activity)
     implementation(libs.appcompat)
     implementation(libs.constraintlayout)
     implementation(libs.material)
     implementation(libs.core.splashscreen)
 
-    // Firebase
+    // Firebase version management.
     implementation(platform(libs.firebase.bom))
+
+    // Firebase database and authentication services.
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.auth)
 
+    // HTTP client used for OTP backend communication.
+    implementation(libs.okhttp)
+
+    // Local unit testing.
     testImplementation(libs.junit)
+
+    // Android instrumented and interface testing.
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.ext.junit)
-    implementation(libs.okhttp)
 }
