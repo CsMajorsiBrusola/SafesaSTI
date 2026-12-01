@@ -10,6 +10,7 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.Source;
 import com.google.firebase.firestore.WriteBatch;
+import com.google.firebase.installations.FirebaseInstallations;
 
 import com.safesasti.app.model.EmergencyReport;
 import com.safesasti.app.model.ReportAudio;
@@ -19,6 +20,8 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Manages emergency report submissions to Firebase Firestore.
@@ -356,18 +359,11 @@ public class ReportRepository {
     }
 
     /**
-     * Saves emergency report metadata and audio data to their
-     * respective Firestore collections using an atomic batch.
+     * Retrieves the Firebase Installation ID before saving
+     * the emergency report and its associated audio.
      *
-     * Both documents share the same report ID. The batch ensures
-     * that either both documents are committed or neither is committed.
-     *
-     * Success is reported only after Firestore confirms the commit.
-     *
-     * @param reportId Shared document identifier.
-     * @param report Emergency report metadata.
-     * @param reportAudio Prepared audio data and metadata.
-     * @param callback Receives the submission result.
+     * Notification registration failures must not prevent
+     * emergency report submission.
      */
     private void saveReport(
             String reportId,
@@ -376,23 +372,73 @@ public class ReportRepository {
             ReportCallback callback
     ) {
 
-        // Reference the emergency report metadata document.
+        // Retrieve the installation ID without blocking submission.
+        FirebaseInstallations.getInstance()
+                .getId()
+                .addOnCompleteListener(task -> {
+
+                    String installationId = null;
+
+                    if (task.isSuccessful()) {
+                        installationId = task.getResult();
+                    } else {
+                        Log.w(TAG,
+                                "Unable to retrieve FCM Installation ID",
+                                task.getException());
+                    }
+
+                    commitReport(
+                            reportId,
+                            report,
+                            reportAudio,
+                            installationId,
+                            callback
+                    );
+                });
+    }
+
+    /**
+     * Saves emergency report metadata, notification routing
+     * information, and audio using an atomic batch operation.
+     *
+     * Both documents share the same report ID.
+     * Either both documents are committed or neither is committed.
+     */
+    private void commitReport(
+            String reportId,
+            EmergencyReport report,
+            ReportAudio reportAudio,
+            String installationId,
+            ReportCallback callback
+    ) {
+
+        // Reference the emergency report document.
         DocumentReference reportReference =
                 firestore.collection("reports").document(reportId);
 
-        // Reference the corresponding audio document using the same ID.
+        // Reference the corresponding audio document.
         DocumentReference audioReference =
                 firestore.collection("reportAudio").document(reportId);
+
+        // Prepare a mutable copy of the report metadata.
+        Map<String, Object> reportData =
+                new HashMap<>(report.toMap());
+
+        // Include notification routing information when available.
+        if (!isEmpty(installationId)) {
+           reportData.put("fcmInstallationId", installationId);
+        }
 
         // Group both writes into a single atomic operation.
         WriteBatch batch = firestore.batch();
 
-        batch.set(reportReference, report.toMap());
+        batch.set(reportReference, reportData);
         batch.set(audioReference, reportAudio.toMap());
 
         // Commit both documents and wait for server confirmation.
         batch.commit()
-                .addOnSuccessListener(unused -> callback.onSuccess(reportId))
+                .addOnSuccessListener(unused ->
+                        callback.onSuccess(reportId))
                 .addOnFailureListener(e -> {
 
                     Log.e(TAG, "Report submission failed", e);

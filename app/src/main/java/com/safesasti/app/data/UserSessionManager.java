@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import com.google.firebase.auth.FirebaseAuth;
+import com.safesasti.app.messaging.NotificationTopicManager;
 
 /**
  * Manages persistent user session information within the application.
@@ -109,6 +110,22 @@ public class UserSessionManager {
     }
 
     /**
+     * Retrieves the institutional role associated with
+     * the currently authenticated user's local session.
+     *
+     * @return The stored institutional role, or null
+     *         if no matching authenticated session exists.
+     */
+    public String getUserRole() {
+
+        if (!isUserRegistered()) {
+            return null;
+        }
+
+        return prefs.getString(KEY_USER_ROLE, null);
+    }
+
+    /**
      * Retrieves the Firebase UID of the currently
      * authenticated user.
      *
@@ -124,16 +141,13 @@ public class UserSessionManager {
     }
 
     /**
-     * Clears the current user session.
-     *
-     * Signs the user out of Firebase Authentication and removes
-     * all locally stored session information from the dedicated
-     * SharedPreferences file.
-     *
-     * Does not delete the user's Firebase account or
-     * associated Firestore documents.
+     * Clears the current user session and requests removal
+     * of institutional notification topic subscriptions.
      */
     public void clearSession() {
+
+        // Request removal of institutional topic subscriptions.
+        NotificationTopicManager.unsubscribeAll();
 
         // End the current Firebase authentication session.
         firebaseAuth.signOut();

@@ -41,6 +41,28 @@
             android:textStyle="bold"
             tools:ignore="HardcodedText" />
 
+        <!--
+        Rescue Beacon visual feedback.
+
+        Displays expanding waves around the SOS button while
+        distress audio is playing.
+
+        Positioned behind the draggable SOS button to preserve
+        its appearance and touch interaction.
+
+        Animation visibility is controlled programmatically
+        according to the Rescue Beacon playback state.
+        -->
+        <com.safesasti.app.ui.RescueBeaconWaveView
+            android:id="@+id/viewRescueBeaconWave"
+            android:layout_width="300dp"
+            android:layout_height="300dp"
+            android:layout_centerInParent="true"
+            android:clickable="false"
+            android:focusable="false"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/btnSos"
             android:layout_width="160dp"
@@ -112,7 +134,8 @@
                 android:textColor="#4ADE80"
                 android:textSize="14sp"
                 android:textStyle="bold"
-                tools:ignore="HardcodedText" />
+                tools:ignore="HardcodedText"
+                android:visibility="gone"/>
 
         </RelativeLayout>
 

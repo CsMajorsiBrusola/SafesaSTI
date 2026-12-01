@@ -8,6 +8,20 @@
     <!-- Required for Firebase and OTP backend communication. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Required for running the Rescue Beacon foreground service. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+
+    <!-- Required for foreground media playback on Android 14 and later. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
+    <!-- Required for maintaining Rescue Beacon playback intervals
+         while the device screen is turned off. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Required for displaying Rescue Beacon notifications
+         on Android 13 and later. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Application appearance and backup configuration. -->
     <application
         android:allowBackup="false"
@@ -42,6 +56,37 @@
             android:name=".OtpActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+
+        <!-- Foreground service responsible for offline Rescue Beacon
+             playback, interval scheduling, and ongoing notifications.
+
+             Remains independent of the activity lifecycle to support
+             playback while the device screen is locked.
+
+             External applications are prohibited from directly
+             activating or controlling this service. -->
+        <service
+            android:name=".audio.RescueBeaconService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback"
+            android:stopWithTask="false" />
+
+        <!-- Enable Firebase Installation ID registration. -->
+        <meta-data
+            android:name="firebase_messaging_installation_id_enabled"
+            android:value="true" />
+
+        <!-- Handles incoming Firebase Cloud Messaging
+        notifications and device token updates. -->
+        <service
+            android:name=".messaging.SafeMessagingService"
+            android:exported="false">
+
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+
+        </service>
 
     </application>
 

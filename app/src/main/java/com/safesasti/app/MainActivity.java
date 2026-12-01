@@ -1,12 +1,21 @@
 package com.safesasti.app;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.util.Log;
+import com.google.firebase.messaging.FirebaseMessaging;
 import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
@@ -15,8 +24,14 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.content.ContextCompat;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.safesasti.app.audio.RescueBeaconController;
+import com.safesasti.app.audio.RescueBeaconService;
+import com.safesasti.app.ui.RescueBeaconWaveView;
 import com.safesasti.app.audio.VoiceRecorderController;
 import com.safesasti.app.data.ReportRepository;
 import com.safesasti.app.model.AppState;
@@ -26,13 +41,15 @@ import com.safesasti.app.ui.SOSConfirmationDialogController;
 import com.safesasti.app.ui.SOSThemeStyler;
 import com.safesasti.app.ui.VerificationDialogController;
 import com.safesasti.app.ui.AudioWaveformView;
+import com.safesasti.app.data.UserSessionManager;
+import com.safesasti.app.messaging.NotificationTopicManager;
 
 /**
  * Main activity responsible for managing the emergency reporting interface.
  *
  * Coordinates emergency category selection, voice recording, report
  * submission, submission delay handling, confirmation dialogs,
- * and application state transitions.
+ * Rescue Beacon activation, and application state transitions.
  *
  * Delegates specialized operations to controllers and repositories
  * to separate UI management from recording and database operations.
@@ -56,6 +73,34 @@ public class MainActivity extends AppCompatActivity {
 
     // Controllers responsible for specialized UI and recording operations.
     private SOSThemeStyler themeStyler;
+    private RadialDragController dragController;
+    private RescueBeaconController rescueBeaconController;
+
+    // Visual feedback and existing header for the Rescue Beacon.
+    private RescueBeaconWaveView rescueBeaconWaveView;
+    private TextView beaconHeader;
+    private boolean beaconReceiverRegistered;
+
+    // Gives hold feedback priority over service playback animations.
+    private boolean beaconHoldInProgress;
+
+    // Preserves category preview instructions during playback broadcasts.
+    private boolean categoryPreviewActive;
+
+    /** Receives service state changes while the activity is visible. */
+    private final BroadcastReceiver beaconStateReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (RescueBeaconService.ACTION_STATE_CHANGED.equals(intent.getAction())) {
+                synchronizeBeaconUi();
+            }
+        }
+    };
+
+    /** Requests optional notification access without blocking offline playback. */
+    private final ActivityResultLauncher<String> notificationPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(),
+                    granted -> { /* In-app toggle remains available if denied. */ });
     private VoiceRecorderController voiceController;
     private SOSConfirmationDialogController confirmationDialog;
 
@@ -97,6 +142,49 @@ public class MainActivity extends AppCompatActivity {
     };
 
     /**
+     * Registers the current installation with Firebase Cloud
+     * Messaging and synchronizes institutional notification topics.
+     */
+    private void registerFcm() {
+
+        Log.e("FCM", "registerFcm() called");
+
+        FirebaseMessaging.getInstance()
+                .register()
+                .addOnCompleteListener(task -> {
+
+                    if (!task.isSuccessful()) {
+                        Log.e("FCM",
+                                "FCM registration failed.",
+                                task.getException());
+                        return;
+                    }
+
+                    Log.e("FCM", "FCM registration successful.");
+
+                    // Retrieve the authenticated user's local session.
+                    UserSessionManager sessionManager =
+                            new UserSessionManager(getApplicationContext());
+
+                    String role = sessionManager.getUserRole();
+
+                    Log.e("FCM", "Retrieved user role: " + role);
+
+                    // Synchronize topics based on the stored role.
+                    if (role != null && !role.trim().isEmpty()) {
+
+                        NotificationTopicManager.synchronizeTopics(role);
+
+                    } else {
+
+                        NotificationTopicManager.unsubscribeAll();
+
+                        Log.e("FCM", "No valid user role found.");
+                    }
+                });
+    }
+
+    /**
      * Initializes the main activity, reporting components,
      * UI controllers, and navigation behavior.
      *
@@ -108,6 +196,8 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        Log.e("SafeFCM", "MainActivity onCreate executed");
+
         // Initialize the report repository and submission dialog.
         reportRepository = new ReportRepository();
         submissionDialog = new VerificationDialogController(this);
@@ -118,6 +208,12 @@ public class MainActivity extends AppCompatActivity {
 
         // Display the default SOS interface.
         resetToIdle();
+
+        // Request notification permission.
+        requestBeaconNotificationPermission();
+
+        // Register the device with Firebase Cloud Messaging.
+        registerFcm();
     }
 
     /**
@@ -141,6 +237,8 @@ public class MainActivity extends AppCompatActivity {
 
         RelativeLayout rootLayout = findViewById(R.id.rootLayout);
         TextView headerHint = findViewById(R.id.tvHeaderTitle);
+        beaconHeader = headerHint;
+        rescueBeaconWaveView = findViewById(R.id.viewRescueBeaconWave);
         TextView emergencyCategory = findViewById(R.id.tvEmergencyCategory);
         TextView recordStatus = findViewById(R.id.tvRecordStatus);
 
@@ -217,10 +315,13 @@ public class MainActivity extends AppCompatActivity {
                 }
         );
 
+        // Initialize the controller for offline distress audio playback.
+        rescueBeaconController = new RescueBeaconController(this);
+
         TextView sosButton = findViewById(R.id.btnSos);
 
         // Initialize the radial drag gesture for emergency category selection.
-        RadialDragController dragController = new RadialDragController(
+        dragController = new RadialDragController(
                 sosButton,
                 DRAG_THRESHOLD,
                 new RadialDragController.DragListener() {
@@ -233,7 +334,9 @@ public class MainActivity extends AppCompatActivity {
                     public void onNeutralZone() {
 
                         if (currentState == AppState.IDLE) {
+                            categoryPreviewActive = false;
                             themeStyler.applyPreviewNeutral();
+                            synchronizeBeaconUi();
                         }
                     }
 
@@ -246,7 +349,9 @@ public class MainActivity extends AppCompatActivity {
                     public void onModeHovered(SOSMode mode) {
 
                         if (currentState == AppState.IDLE) {
+                            categoryPreviewActive = true;
                             themeStyler.applyPreviewTheme(mode);
+                            synchronizeBeaconUi();
                         }
                     }
 
@@ -261,6 +366,46 @@ public class MainActivity extends AppCompatActivity {
 
                         if (currentState == AppState.IDLE) {
                             enterReportingState(mode);
+                        }
+                    }
+
+                    /**
+                     * Displays inward waves while the SOS hold timer runs.
+                     * Does not activate or deactivate the audio service.
+                     */
+                    @Override
+                    public void onBeaconHoldStarted() {
+                        if (currentState == AppState.IDLE
+                                && !isFinishing() && !isDestroyed()) {
+                            beaconHoldInProgress = true;
+                            categoryPreviewActive = false;
+                            synchronizeBeaconUi();
+                        }
+                    }
+
+                    /**
+                     * Restores playback feedback when a hold completes
+                     * or is canceled by release, movement or lifecycle changes.
+                     */
+                    @Override
+                    public void onBeaconHoldEnded() {
+                        beaconHoldInProgress = false;
+                        synchronizeBeaconUi();
+                    }
+
+                    /**
+                     * Toggles the offline Rescue Beacon when the SOS
+                     * button is held for the required duration.
+                     *
+                     * Activation is restricted to the idle interface
+                     * to avoid interfering with report submission.
+                     */
+                    @Override
+                    public void onRescueBeaconTriggered() {
+
+                        if (currentState == AppState.IDLE
+                                && !isFinishing() && !isDestroyed()) {
+                            rescueBeaconController.toggle();
                         }
                     }
                 }
@@ -283,8 +428,14 @@ public class MainActivity extends AppCompatActivity {
     @SuppressLint("SetTextI18n")
     private void enterReportingState(SOSMode mode) {
 
+        // Stop distress audio before allowing microphone recording.
+        rescueBeaconController.stop();
+
         activeMode = mode;
         currentState = AppState.REPORTING;
+        beaconHoldInProgress = false;
+        categoryPreviewActive = false;
+        synchronizeBeaconUi();
 
         // Generate one document ID for both report metadata and audio.
         currentReportId = reportRepository.generateReportId();
@@ -586,6 +737,8 @@ public class MainActivity extends AppCompatActivity {
         cancelSubmissionTimeout();
 
         currentState = AppState.IDLE;
+        beaconHoldInProgress = false;
+        categoryPreviewActive = false;
         activeMode = null;
 
         // Clear the previous report ID before starting another report.
@@ -603,6 +756,117 @@ public class MainActivity extends AppCompatActivity {
         btnAction.setVisibility(View.GONE);
         layoutReportingForm.setVisibility(View.GONE);
         layoutDraggableSOS.setVisibility(View.VISIBLE);
+        synchronizeBeaconUi();
+    }
+
+    /**
+     * Synchronizes the existing SOS interface with the confirmed service state.
+     * Hold feedback takes priority over playback waves. Category previews
+     * retain their instructions and hide waves while the button is displaced.
+     * Silent intervals retain the active header but suspend playback waves.
+     * Does not start or stop audio playback.
+     */
+    private void synchronizeBeaconUi() {
+        if (rescueBeaconWaveView == null || rescueBeaconController == null
+                || isFinishing() || isDestroyed()) {
+            return;
+        }
+
+        if (currentState != AppState.IDLE) {
+            rescueBeaconWaveView.stopAnimation();
+            return;
+        }
+
+        RescueBeaconService.BeaconState state = rescueBeaconController.getCurrentState();
+        if (beaconHoldInProgress) {
+            rescueBeaconWaveView.startActivationAnimation();
+        } else if (categoryPreviewActive) {
+            rescueBeaconWaveView.stopAnimation();
+        } else if (state == RescueBeaconService.BeaconState.PLAYING) {
+            rescueBeaconWaveView.startAnimation();
+        } else {
+            rescueBeaconWaveView.stopAnimation();
+        }
+
+        // Do not overwrite emergency category instructions during a drag.
+        if (categoryPreviewActive) {
+            return;
+        }
+
+        if (state != RescueBeaconService.BeaconState.INACTIVE) {
+            beaconHeader.setText("RESCUE BEACON ACTIVE");
+        } else {
+            beaconHeader.setText("SWIPE RED BUTTON\n◄ MEDICAL  |  ▲ FIRE  |  SECURITY ►");
+        }
+    }
+
+    /**
+     * Requests notification permission once on Android 13 and later.
+     * Denial does not prevent the user from controlling the beacon in-app.
+     */
+    private void requestBeaconNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            android.content.SharedPreferences preferences =
+                    getSharedPreferences("rescue_beacon_permissions", MODE_PRIVATE);
+            if (!preferences.getBoolean("notification_requested", false)) {
+                preferences.edit().putBoolean("notification_requested", true).apply();
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+            }
+        }
+    }
+
+    /** Registers the private state receiver and restores current visual feedback. */
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (!beaconReceiverRegistered) {
+            ContextCompat.registerReceiver(this, beaconStateReceiver,
+                    new IntentFilter(RescueBeaconService.ACTION_STATE_CHANGED),
+                    ContextCompat.RECEIVER_NOT_EXPORTED);
+            beaconReceiverRegistered = true;
+        }
+        synchronizeBeaconUi();
+    }
+
+    /** Restores feedback after returning from another window or the lock screen. */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        synchronizeBeaconUi();
+    }
+
+    /** Releases visible UI resources without interrupting background audio. */
+    @Override
+    protected void onStop() {
+        if (beaconReceiverRegistered) {
+            unregisterReceiver(beaconStateReceiver);
+            beaconReceiverRegistered = false;
+        }
+        if (rescueBeaconWaveView != null) {
+            rescueBeaconWaveView.stopAnimation();
+        }
+        super.onStop();
+    }
+
+    /**
+     * Cancels unfinished SOS gestures when the activity loses focus.
+     *
+     * Does not stop an active Rescue Beacon because playback must
+     * continue when the screen is locked or the app is backgrounded.
+     */
+    @Override
+    protected void onPause() {
+
+        if (dragController != null) {
+            dragController.cancelCurrentGesture();
+        }
+
+        beaconHoldInProgress = false;
+        categoryPreviewActive = false;
+
+        super.onPause();
     }
 
     /**
@@ -612,10 +876,15 @@ public class MainActivity extends AppCompatActivity {
      * and resets the voice recording controller to prevent
      * unnecessary resource retention.
      *
-     * Does not cancel an already queued Firestore batch.
+     * Does not cancel an already queued Firestore batch
+     * or stop the independently running Rescue Beacon service.
      */
     @Override
     protected void onDestroy() {
+
+        if (dragController != null) {
+            dragController.cancelCurrentGesture();
+        }
 
         cancelSubmissionTimeout();
 
