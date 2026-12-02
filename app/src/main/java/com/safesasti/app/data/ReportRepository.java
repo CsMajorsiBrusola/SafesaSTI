@@ -15,6 +15,7 @@ import com.google.firebase.installations.FirebaseInstallations;
 import com.safesasti.app.model.EmergencyReport;
 import com.safesasti.app.model.ReportAudio;
 import com.safesasti.app.model.SOSMode;
+import com.safesasti.app.messaging.AcknowledgmentService;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -437,8 +438,19 @@ public class ReportRepository {
 
         // Commit both documents and wait for server confirmation.
         batch.commit()
-                .addOnSuccessListener(unused ->
-                        callback.onSuccess(reportId))
+                .addOnSuccessListener(unused -> {
+
+                    // Confirm successful emergency report submission.
+                    callback.onSuccess(reportId);
+
+                    // Independently request automatic acknowledgment.
+                    // Notification failures must not affect submission.
+                    if (!isEmpty(installationId)) {
+
+                        AcknowledgmentService
+                                .requestAcknowledgment(reportId);
+                    }
+                })
                 .addOnFailureListener(e -> {
 
                     Log.e(TAG, "Report submission failed", e);

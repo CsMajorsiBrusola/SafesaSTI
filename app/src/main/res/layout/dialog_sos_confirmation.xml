@@ -32,7 +32,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:gravity="center"
-            android:text="Your emergency report has been successfully submitted. Please remain calm and stay in a safe location while awaiting assistance.\n\n(Tap to dismiss)"
+            android:text="Your emergency report has been successfully submitted.\n\n(Tap to dismiss)"
             android:textColor="#616161"
             android:textSize="13sp"
             android:alpha="1.0"

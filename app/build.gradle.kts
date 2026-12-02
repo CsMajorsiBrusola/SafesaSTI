@@ -26,8 +26,8 @@ android {
         targetSdk = 36
 
         // Application version information.
-        versionCode = 2
-        versionName = "0.2.0-beta"
+        versionCode = 3
+        versionName = "0.3.0-beta"
 
         // Runner used for Android instrumented tests.
         testInstrumentationRunner =
@@ -68,7 +68,7 @@ dependencies {
     implementation(libs.firebase.auth)
 
     // Firebase cloudmessaging services
-    implementation("com.google.firebase:firebase-messaging")
+    implementation(libs.firebase.messaging)
 
     // HTTP client used for OTP backend communication.
     implementation(libs.okhttp)
