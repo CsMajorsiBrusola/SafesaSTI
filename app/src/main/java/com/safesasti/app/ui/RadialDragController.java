@@ -14,13 +14,17 @@ import com.safesasti.app.model.SOSMode;
  * Manages radial drag gestures used to select and activate
  * emergency reporting categories.
  *
- * Handles draggable view movement, distance restrictions,
+ * <p>Handles draggable view movement, distance restrictions,
  * angular category detection, haptic feedback, and position resetting.
  *
- * Supports long-press detection for activating the Rescue Beacon
+ * <p>Supports long-press detection for activating the Rescue Beacon
  * without interfering with existing emergency reporting gestures.
  *
- * Communicates gesture events to the calling activity through
+ * <p>Integrates with the Reporter Conduct Management System (RCMS)
+ * by allowing emergency reporting gestures to be disabled independently
+ * of Rescue Beacon activation.
+ *
+ * <p>Communicates gesture events to the calling activity through
  * the DragListener interface.
  */
 public class RadialDragController {
@@ -106,11 +110,18 @@ public class RadialDragController {
     // Prevents a beacon gesture from also triggering an SOS report.
     private boolean isBeaconTriggered = false;
 
+    // Controls emergency reporting gestures independently
+    // of Rescue Beacon long-press functionality.
+    private boolean reportingEnabled = true;
+
     // Touch offsets used to preserve the initial touch position.
     private float dX, dY;
 
     // Original view coordinates captured when a drag begins.
     private float initialX, initialY;
+
+    // Indicates whether the original view position has been captured.
+    private boolean positionInitialized = false;
 
     // Previously previewed category used to control haptic feedback.
     private SOSMode lastHoveredMode = null;
@@ -119,10 +130,10 @@ public class RadialDragController {
      * Initializes the radial drag controller with its required
      * movement thresholds and interaction listener.
      *
-     * Sets the preview threshold to 40 pixels and limits the
+     * <p>Sets the preview threshold to 40 pixels and limits the
      * maximum drag radius to twice the activation threshold.
      *
-     * Retrieves Android's scaled touch slop to distinguish
+     * <p>Retrieves Android's scaled touch slop to distinguish
      * intentional dragging from minor finger movements.
      *
      * @param draggableView View that responds to drag gestures.
@@ -147,17 +158,76 @@ public class RadialDragController {
     }
 
     /**
+     * Enables or disables emergency reporting gestures.
+     *
+     * <p>When reporting is disabled, the SOS button remains
+     * stationary and cannot preview or activate emergency categories.
+     *
+     * <p>Rescue Beacon long-press detection remains available
+     * during reporting cooldowns and suspensions.
+     *
+     * <p>Cancels an ongoing drag when reporting permissions change
+     * to prevent accidental emergency category activation.
+     *
+     * <p>This method controls gesture availability only.
+     * Authoritative reporting restrictions remain enforced by RCMS
+     * and Firestore Security Rules.
+     *
+     * @param enabled True to allow emergency reporting gestures;
+     *                false to restrict emergency reporting gestures.
+     */
+    public void setReportingEnabled(boolean enabled) {
+
+        // Avoid interrupting gestures when the state has not changed.
+        if (reportingEnabled == enabled) {
+            return;
+        }
+
+        reportingEnabled = enabled;
+
+        // Cancel an ongoing drag without interrupting a stationary
+        // Rescue Beacon hold or independently running beacon playback.
+        if (isTouchActive && isDragging) {
+
+            cancelCurrentGesture();
+
+        } else if (!enabled && !isTouchActive
+                && positionInitialized) {
+
+            // Restore the button if a position reset animation
+            // was still running when reporting became restricted.
+            draggableView.animate().cancel();
+
+            resetPositionImmediate();
+        }
+    }
+
+    /**
+     * Determines whether emergency reporting gestures are enabled.
+     *
+     * <p>Does not represent Rescue Beacon availability or
+     * authoritative server-side reporting permissions.
+     *
+     * @return True when emergency reporting gestures are enabled.
+     */
+    public boolean isReportingEnabled() {
+
+        return reportingEnabled;
+    }
+
+    /**
      * Registers the touch listener responsible for handling
      * radial drag and long-press gestures.
      *
-     * Processes initial touch events, movement, emergency category
+     * <p>Processes initial touch events, movement, emergency category
      * previews, gesture completion, and gesture cancellation.
      *
-     * An emergency category is activated only when the user
-     * releases the draggable view at or beyond the activation threshold.
+     * <p>An emergency category is activated only when reporting
+     * gestures are enabled and the user releases the draggable
+     * view at or beyond the activation threshold.
      *
-     * The Rescue Beacon is activated when the user continuously
-     * holds the view without intentionally dragging it.
+     * <p>The Rescue Beacon remains available independently
+     * of emergency reporting restrictions.
      */
     @SuppressLint("ClickableViewAccessibility")
     public void attach() {
@@ -171,6 +241,11 @@ public class RadialDragController {
                     // Stop any existing position reset animation.
                     v.animate().cancel();
 
+                    // Restore the layout-defined position before
+                    // capturing the coordinates for a new gesture.
+                    v.setTranslationX(0f);
+                    v.setTranslationY(0f);
+
                     // Calculate touch offsets to prevent the view
                     // from jumping directly to the touch coordinates.
                     dX = v.getX() - event.getRawX();
@@ -180,6 +255,8 @@ public class RadialDragController {
                     initialX = v.getX();
                     initialY = v.getY();
 
+                    positionInitialized = true;
+
                     lastHoveredMode = null;
 
                     // Initialize the gesture state.
@@ -187,7 +264,8 @@ public class RadialDragController {
                     isDragging = false;
                     isBeaconTriggered = false;
 
-                    // Begin monitoring for Rescue Beacon activation.
+                    // Monitor Rescue Beacon activation regardless
+                    // of the current reporting restriction state.
                     startBeaconHoldTimer();
 
                     return true;
@@ -218,7 +296,23 @@ public class RadialDragController {
                         }
 
                         isDragging = true;
+
                         cancelBeaconHoldTimer();
+                    }
+
+                    // Prevent physical SOS button movement and
+                    // emergency category previews during restrictions.
+                    //
+                    // This check occurs after touch slop detection
+                    // so an attempted swipe cannot accidentally
+                    // activate the Rescue Beacon.
+                    if (!reportingEnabled) {
+
+                        resetPositionImmediate();
+
+                        lastHoveredMode = null;
+
+                        return true;
                     }
 
                     // Restrict movement to the maximum drag radius
@@ -242,6 +336,7 @@ public class RadialDragController {
                     if (distance < previewThreshold) {
 
                         lastHoveredMode = null;
+
                         listener.onNeutralZone();
 
                     } else {
@@ -301,6 +396,20 @@ public class RadialDragController {
                         return true;
                     }
 
+                    // Prevent emergency category activation when
+                    // reporting gestures are restricted.
+                    if (!reportingEnabled) {
+
+                        resetPositionImmediate();
+
+                        isDragging = false;
+                        lastHoveredMode = null;
+
+                        listener.onNeutralZone();
+
+                        return true;
+                    }
+
                     // Calculate the final displacement of the draggable view.
                     float finalDx = v.getX() - initialX;
                     float finalDy = v.getY() - initialY;
@@ -351,15 +460,19 @@ public class RadialDragController {
     /**
      * Starts the Rescue Beacon hold timer.
      *
-     * Removes any previously scheduled activation before scheduling
+     * <p>Removes any previously scheduled activation before scheduling
      * a new callback to prevent duplicate beacon activation.
-     * Notifies the activity to begin inward wave feedback.
+     *
+     * <p>Notifies the activity to begin inward wave feedback.
+     *
+     * <p>Remains available during reporting cooldowns and suspensions.
      */
     private void startBeaconHoldTimer() {
 
         cancelBeaconHoldTimer();
 
         isBeaconHoldPending = true;
+
         listener.onBeaconHoldStarted();
 
         holdHandler.postDelayed(
@@ -371,9 +484,10 @@ public class RadialDragController {
     /**
      * Cancels any pending Rescue Beacon activation.
      *
-     * Called when the user releases the draggable view,
+     * <p>Called when the user releases the draggable view,
      * begins dragging, completes the hold, or cancels the current gesture.
-     * Notifies the activity once to end inward wave feedback.
+     *
+     * <p>Notifies the activity once to end inward wave feedback.
      */
     private void cancelBeaconHoldTimer() {
 
@@ -381,7 +495,9 @@ public class RadialDragController {
 
         // End visual feedback exactly once for each pending hold.
         if (isBeaconHoldPending) {
+
             isBeaconHoldPending = false;
+
             listener.onBeaconHoldEnded();
         }
     }
@@ -389,11 +505,14 @@ public class RadialDragController {
     /**
      * Activates the Rescue Beacon after the required hold duration.
      *
-     * Verifies that the touch gesture remains active and that
+     * <p>Verifies that the touch gesture remains active and that
      * intentional dragging has not occurred.
      *
-     * Provides haptic feedback, restores the draggable view,
+     * <p>Provides haptic feedback, restores the draggable view,
      * and notifies the calling activity of successful activation.
+     *
+     * <p>Does not check reportingEnabled because Rescue Beacon
+     * functionality remains available to restricted reporters.
      */
     private void triggerRescueBeacon() {
 
@@ -404,6 +523,7 @@ public class RadialDragController {
                 || !draggableView.isAttachedToWindow()) {
 
             cancelBeaconHoldTimer();
+
             return;
         }
 
@@ -418,7 +538,7 @@ public class RadialDragController {
 
         lastHoveredMode = null;
 
-        // Restore the neutral emergency reporting interface.
+        // Restore the appropriate normal or restricted interface.
         listener.onNeutralZone();
 
         // Provide haptic confirmation of beacon activation.
@@ -434,11 +554,13 @@ public class RadialDragController {
      * Cancels the current touch gesture and any pending
      * Rescue Beacon activation.
      *
-     * Restores the draggable view and clears gesture state
+     * <p>Restores the draggable view and clears gesture state
      * to prevent unintended emergency activation.
      *
-     * May also be called by the activity when it enters
-     * an inactive lifecycle state.
+     * <p>May also be called by the activity when it enters
+     * an inactive lifecycle state or when reporting access changes.
+     *
+     * <p>Does not stop independently running Rescue Beacon playback.
      */
     public void cancelCurrentGesture() {
 
@@ -465,10 +587,17 @@ public class RadialDragController {
      * Immediately restores the draggable view to its original
      * position captured at the beginning of the drag gesture.
      *
-     * Used when an emergency category or Rescue Beacon has been
+     * <p>Used when an emergency category or Rescue Beacon has been
      * successfully selected and an animated reset is unnecessary.
+     *
+     * <p>Also prevents physical displacement during reporting restrictions.
      */
     public void resetPositionImmediate() {
+
+        // Avoid moving the view to uninitialized coordinates.
+        if (!positionInitialized) {
+            return;
+        }
 
         draggableView.setX(initialX);
         draggableView.setY(initialY);
@@ -478,11 +607,11 @@ public class RadialDragController {
      * Determines the emergency category associated with
      * a given drag direction.
      *
-     * Converts horizontal and vertical displacement into an angle
+     * <p>Converts horizontal and vertical displacement into an angle
      * using atan2(), then divides the radial interface into
      * three 120-degree emergency selection zones.
      *
-     * Accounts for Android's coordinate system, where positive
+     * <p>Accounts for Android's coordinate system, where positive
      * vertical displacement points downward.
      *
      * @param dx Horizontal displacement from the original position.

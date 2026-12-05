@@ -26,8 +26,8 @@ android {
         targetSdk = 36
 
         // Application version information.
-        versionCode = 3
-        versionName = "0.3.0-beta"
+        versionCode = 5
+        versionName = "0.5.0-beta"
 
         // Runner used for Android instrumented tests.
         testInstrumentationRunner =

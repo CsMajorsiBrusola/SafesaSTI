@@ -21,7 +21,7 @@
         android:gravity="center"
         android:orientation="vertical"
         android:padding="12dp"
-        android:visibility="gone"
+        android:visibility="visible"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
@@ -103,8 +103,8 @@
         android:layout_height="match_parent"
         android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:visibility="gone"
-        tools:visibility="visible">
+        android:visibility="visible"
+        tools:visibility="gone">
 
         <RelativeLayout
             android:layout_width="match_parent"
@@ -134,8 +134,8 @@
                 android:textColor="#4ADE80"
                 android:textSize="14sp"
                 android:textStyle="bold"
-                tools:ignore="HardcodedText"
-                android:visibility="gone"/>
+                android:visibility="gone"
+                tools:ignore="HardcodedText" />
 
         </RelativeLayout>
 

@@ -1,6 +1,7 @@
 package com.safesasti.app.messaging;
 
 import android.Manifest;
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -76,11 +77,14 @@ public class SafeMessagingService extends FirebaseMessagingService {
     }
 
     /**
-     * Creates the notification channel required by
-     * Android 8.0 and above.
+     * Creates the emergency notification channel for Android 8.0
+     * (API 26) and later.
      *
-     * Repeated calls are safe because Android retains
-     * an existing channel with the same identifier.
+     * The channel supports high-priority emergency notifications,
+     * vibration, and privacy-conscious lock-screen presentation.
+     *
+     * Actual notification visibility remains subject to the user's
+     * device settings and notification channel preferences.
      */
     private void createNotificationChannel() {
 
@@ -98,11 +102,18 @@ public class SafeMessagingService extends FirebaseMessagingService {
                             + "updates, and campus safety advisories."
             );
 
+            // Enable vibration for incoming emergency notifications.
             channel.enableVibration(true);
+
+            // Protect sensitive notification content on the lock screen.
+            channel.setLockscreenVisibility(
+                    Notification.VISIBILITY_PRIVATE
+            );
 
             NotificationManager manager =
                     getSystemService(NotificationManager.class);
 
+            // Register the notification channel with Android.
             if (manager != null) {
                 manager.createNotificationChannel(channel);
             }
@@ -150,6 +161,11 @@ public class SafeMessagingService extends FirebaseMessagingService {
                         )
                         .setPriority(NotificationCompat.PRIORITY_HIGH)
                         .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+
+                        // Protect sensitive emergency information
+                        // when notifications appear on the lock screen.
+                        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+
                         .setDefaults(NotificationCompat.DEFAULT_ALL)
                         .setAutoCancel(true);
 
