@@ -26,6 +26,9 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.firebase.messaging.FirebaseMessaging;
@@ -42,6 +45,7 @@ import com.safesasti.app.model.SOSMode;
 import com.safesasti.app.ui.AudioWaveformView;
 import com.safesasti.app.ui.RadialDragController;
 import com.safesasti.app.ui.ReportRateLimitController;
+import com.safesasti.app.ui.ReporterProfileController;
 import com.safesasti.app.ui.RescueBeaconWaveView;
 import com.safesasti.app.ui.SOSConfirmationDialogController;
 import com.safesasti.app.ui.SOSThemeStyler;
@@ -85,6 +89,8 @@ public class MainActivity extends AppCompatActivity {
 
     // Manages reporting restrictions and cooldown synchronization.
     private ReportRateLimitController rateLimitController;
+    private ReporterProfileController reporterProfileController;
+    private ImageButton reporterProfileButton;
 
     // Visual feedback and existing header for the Rescue Beacon.
     private RescueBeaconWaveView rescueBeaconWaveView;
@@ -262,6 +268,7 @@ public class MainActivity extends AppCompatActivity {
                 new VerificationDialogController(this);
 
         bindAndInitializeControllers();
+        setupReporterProfileAccess();
 
         setupActionButton();
 
@@ -278,6 +285,43 @@ public class MainActivity extends AppCompatActivity {
 
         // Register the device with Firebase Cloud Messaging.
         registerFcm();
+    }
+
+    private void setupReporterProfileAccess() {
+        reporterProfileController = new ReporterProfileController(this);
+        reporterProfileButton = findViewById(R.id.btnReporterProfile);
+        reporterProfileButton.setOnClickListener(view -> {
+            if (canOpenReporterProfile()) {
+                reporterProfileController.show();
+            }
+        });
+
+        View root = findViewById(R.id.rootLayout);
+        RelativeLayout.LayoutParams initial =
+                (RelativeLayout.LayoutParams) reporterProfileButton.getLayoutParams();
+        int topMargin = initial.topMargin;
+        int endMargin = initial.getMarginEnd();
+        ViewCompat.setOnApplyWindowInsetsListener(reporterProfileButton, (view, insets) -> {
+            Insets safe = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.displayCutout());
+            boolean rtl = root.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+            int safeEnd = rtl ? safe.left : safe.right;
+            int top = topMargin + Math.max(0, safe.top - root.getPaddingTop());
+            int end = endMargin + Math.max(0, safeEnd - root.getPaddingEnd());
+            RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) view.getLayoutParams();
+            if (params.topMargin != top || params.getMarginEnd() != end) {
+                params.topMargin = top;
+                params.setMarginEnd(end);
+                view.setLayoutParams(params);
+            }
+            return insets;
+        });
+        ViewCompat.requestApplyInsets(root);
+    }
+
+    private boolean canOpenReporterProfile() {
+        return currentState == AppState.IDLE && !categoryPreviewActive && !beaconHoldInProgress
+                && !rescueBeaconController.isActive();
     }
 
     /**
@@ -1219,6 +1263,14 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
+        if (reporterProfileButton != null) {
+            boolean available = canOpenReporterProfile();
+            reporterProfileButton.setVisibility(available ? View.VISIBLE : View.INVISIBLE);
+            if (!available) {
+                reporterProfileController.dismiss();
+            }
+        }
+
         // Display Rescue Beacon animations only in the idle interface.
         if (currentState != AppState.IDLE) {
 
@@ -1386,6 +1438,8 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
 
+        reporterProfileController.dismiss();
+
         if (beaconReceiverRegistered) {
 
             unregisterReceiver(beaconStateReceiver);
@@ -1434,6 +1488,10 @@ public class MainActivity extends AppCompatActivity {
      */
     @Override
     protected void onDestroy() {
+
+        if (reporterProfileController != null) {
+            reporterProfileController.dismiss();
+        }
 
         // Release RCMS resources before other controller cleanup.
         if (rateLimitController != null) {

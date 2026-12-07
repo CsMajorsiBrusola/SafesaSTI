@@ -26,16 +26,14 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
-        <!-- Header Section -->
-
         <!-- Draggable SOS Section -->
         <TextView
             android:id="@+id/tvHeaderTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="44dp"
+            android:layout_marginTop="48dp"
             android:gravity="center"
-            android:text="SWIPE RED BUTTON\n◄ MEDICAL  |  ▲ FIRE  |  SECURITY ►"
+            android:text="DRAG RED BUTTON\n◄ MEDICAL  |  ▲ FIRE  |  SECURITY ►"
             android:textColor="#FFFFFF"
             android:textSize="18sp"
             android:textStyle="bold"
@@ -128,8 +126,10 @@
                 android:layout_centerInParent="true"
                 android:background="@drawable/bg_emergency_badge"
                 android:gravity="center"
-                android:paddingHorizontal="20dp"
-                android:paddingVertical="10dp"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="10dp"
                 android:text="FIRE &amp; RESCUE"
                 android:textColor="#4ADE80"
                 android:textSize="14sp"
@@ -257,5 +257,19 @@
             tools:ignore="HardcodedText" />
 
     </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/btnReporterProfile"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_alignParentTop="true"
+        android:layout_alignParentEnd="true"
+        android:layout_marginTop="4dp"
+        android:layout_marginEnd="8dp"
+        android:background="@drawable/bg_reporter_profile_access"
+        android:contentDescription="@string/profile_open"
+        android:scaleType="center"
+        android:src="@drawable/ic_reporter_profile"
+        android:visibility="invisible" />
 
 </RelativeLayout>
