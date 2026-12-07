@@ -32,7 +32,7 @@ public class SOSThemeStyler {
     private static final String IDLE_BG = "#1E1E1E";
 
     private static final String IDLE_HINT =
-            "SWIPE RED BUTTON\n◄ MEDICAL  |  ▲ FIRE  |  SECURITY ►";
+            "DRAG RED BUTTON\n◄ MEDICAL  |  ▲ FIRE  |  SECURITY ►";
 
     // Instructional headers for reporting restrictions.
     private static final String RESTRICTED_HINT =

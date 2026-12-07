@@ -16,6 +16,8 @@ android {
     }
 
     defaultConfig {
+        buildConfigField("boolean", "ESCALATION_EMULATOR", "false")
+        buildConfigField("boolean", "ESCALATION_LIVE_TEST", "false")
 
         // Unique application identifier.
         applicationId = "com.safesasti.app"
@@ -35,6 +37,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Permit controlled live testing only in a debuggable build.
+            // Keep Firebase routing and normal SOS/FCM behavior on the live project.
+            buildConfigField("boolean", "ESCALATION_LIVE_TEST", "true")
+        }
+
         release {
 
             // Keep release optimization disabled during development.
@@ -42,6 +50,18 @@ android {
                 enable = false
             }
         }
+
+        create("escalationTest") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".escalationtest"
+            matchingFallbacks += "debug"
+            buildConfigField("boolean", "ESCALATION_EMULATOR", "true")
+            buildConfigField("boolean", "ESCALATION_LIVE_TEST", "false")
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     // Java source and target compatibility.

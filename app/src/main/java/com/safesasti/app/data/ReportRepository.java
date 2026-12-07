@@ -22,6 +22,7 @@ import com.safesasti.app.model.ReporterConductProfile;
 import com.safesasti.app.model.EmergencyReport;
 import com.safesasti.app.model.ReportAudio;
 import com.safesasti.app.model.SOSMode;
+import com.safesasti.app.BuildConfig;
 import com.safesasti.app.messaging.AcknowledgmentService;
 
 import java.io.File;
@@ -517,6 +518,10 @@ public class ReportRepository {
             ReportAudio reportAudio,
             ReportCallback callback
     ) {
+        if (BuildConfig.ESCALATION_EMULATOR) {
+            commitReport(reportId, uid, report, reportAudio, null, callback);
+            return;
+        }
 
         // Retrieve the installation ID asynchronously.
         FirebaseInstallations.getInstance()

@@ -1,0 +1,19 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application
+        android:name=".testing.EscalationTestApplication"
+        android:label="SAFE sa STI · Escalation Test"
+        android:networkSecurityConfig="@xml/escalation_test_network"
+        tools:replace="android:label">
+
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <activity android:name=".OnboardingActivity" tools:node="remove" />
+        <activity android:name=".OtpActivity" tools:node="remove" />
+        <activity android:name=".testing.EscalationTestActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

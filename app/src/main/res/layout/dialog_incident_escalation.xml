@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_profile_surface"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/escalationTitle"
+            style="@style/ReporterProfileTitle"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:text="@string/escalation_title" />
+
+        <ImageButton
+            android:id="@+id/escalationClose"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_reporter_profile_access"
+            android:contentDescription="@string/profile_close"
+            android:scaleType="center"
+            android:src="@drawable/ic_profile_close" />
+    </LinearLayout>
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/ReporterProfileBody"
+                android:layout_marginBottom="8dp"
+                android:text="@string/escalation_description" />
+
+            <TextView
+                android:id="@+id/escalationReasonHeading"
+                style="@style/ReporterProfileHeading"
+                android:text="@string/escalation_reason" />
+
+            <RadioGroup
+                android:id="@+id/escalationReasons"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <RadioButton
+                    android:id="@+id/escalationImmediateThreat"
+                    style="@style/IncidentEscalationReason"
+                    android:drawableStart="@drawable/ic_escalation_warning"
+                    android:text="@string/escalation_immediate_threat" />
+                <RadioButton
+                    android:id="@+id/escalationAssistanceDelayed"
+                    style="@style/IncidentEscalationReason"
+                    android:text="@string/escalation_assistance_delayed" />
+                <RadioButton
+                    android:id="@+id/escalationSituationWorsening"
+                    style="@style/IncidentEscalationReason"
+                    android:text="@string/escalation_situation_worsening" />
+                <RadioButton
+                    android:id="@+id/escalationAdditionalCasualties"
+                    style="@style/IncidentEscalationReason"
+                    android:text="@string/escalation_additional_casualties" />
+                <RadioButton
+                    android:id="@+id/escalationOther"
+                    style="@style/IncidentEscalationReason"
+                    android:text="@string/escalation_other" />
+            </RadioGroup>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center_vertical">
+
+                <TextView
+                    style="@style/ReporterProfileHeading"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/escalation_priority_label" />
+
+                <TextView
+                    android:id="@+id/escalationPriority"
+                    style="@style/ReporterProfileClassification"
+                    android:layout_width="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:accessibilityLiveRegion="polite" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_profile_card"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        android:id="@+id/escalationAudioHeading"
+                        style="@style/ReporterProfileHeading"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="1" />
+
+                    <TextView
+                        android:id="@+id/escalationTimer"
+                        style="@style/ReporterProfileBody"
+                        android:layout_width="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:fontFamily="monospace"
+                        android:text="@string/escalation_audio_initial_time" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical">
+                    <ImageButton
+                        android:id="@+id/escalationRecord"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:background="@drawable/bg_reporter_profile_access"
+                        android:contentDescription="@string/escalation_record"
+                        android:padding="14dp"
+                        android:scaleType="centerInside"
+                        android:src="@drawable/ic_microphone"
+                        app:tint="@color/profile_icon" />
+                    <com.safesasti.app.ui.AudioWaveformView
+                        android:id="@+id/escalationWaveform"
+                        android:layout_width="0dp"
+                        android:layout_height="28dp"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginEnd="4dp"
+                        android:layout_weight="1"
+                        android:importantForAccessibility="no" />
+
+                    <ImageButton
+                        android:id="@+id/escalationClearAudio"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:background="@drawable/bg_reporter_profile_access"
+                        android:contentDescription="@string/escalation_clear_audio"
+                        android:scaleType="center"
+                        android:src="@drawable/ic_escalation_trash" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/escalationAudioStatus"
+                    style="@style/ReporterProfileBody"
+                    android:accessibilityLiveRegion="polite"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/escalationFeedbackCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_profile_card"
+                android:orientation="vertical"
+                android:padding="10dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/escalationFeedback"
+                    style="@style/ReporterProfileBody"
+                    android:accessibilityLiveRegion="polite" />
+            </LinearLayout>
+
+            <android.widget.Button
+                android:id="@+id/escalationConfirm"
+                style="@style/ReporterProfileAction"
+                android:layout_width="match_parent"
+                android:layout_marginTop="8dp"
+                android:alpha="0.55"
+                android:backgroundTint="@null"
+                android:enabled="false"
+                android:gravity="center"
+                android:textAllCaps="false"
+                android:text="@string/escalation_confirm" />
+
+            <TextView
+                android:id="@+id/escalationUnavailable"
+                style="@style/ReporterProfileBody"
+                android:layout_marginTop="4dp"
+                android:gravity="center"
+                android:text="@string/escalation_unavailable"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

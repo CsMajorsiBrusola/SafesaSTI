@@ -13,6 +13,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import com.safesasti.app.ui.AudioWaveformView;
 import com.safesasti.app.R;
+import com.safesasti.app.model.ReportAudio;
 
 import java.util.Locale;
 import java.io.File;
@@ -71,6 +72,8 @@ public class VoiceRecorderController {
     private final long maxDurationMillis;
     private final RecordingListener listener;
     private final Context context;
+    private final boolean autoSubmit;
+    private Runnable recordingStateChanged;
 
     // Components responsible for audio recording and countdown management.
     private MediaRecorder recorder;
@@ -106,7 +109,18 @@ public class VoiceRecorderController {
             AudioWaveformView audioWaveform,
             long maxDurationMillis,
             RecordingListener listener) {
+        this(btnRecord, tvRecordStatus, tvRecordingTimer, audioWaveform, maxDurationMillis,
+                listener, true);
+    }
 
+    public VoiceRecorderController(
+            ImageButton btnRecord,
+            TextView tvRecordStatus,
+            TextView tvRecordingTimer,
+            AudioWaveformView audioWaveform,
+            long maxDurationMillis,
+            RecordingListener listener,
+            boolean autoSubmit) {
         this.btnRecord = btnRecord;
         this.tvRecordStatus = tvRecordStatus;
         this.tvRecordingTimer = tvRecordingTimer;
@@ -114,23 +128,31 @@ public class VoiceRecorderController {
         this.maxDurationMillis = maxDurationMillis;
         this.listener = listener;
         this.context = btnRecord.getContext();
+        this.autoSubmit = autoSubmit;
     }
 
     /**
      * Registers the recording button's click listener.
      *
      * Starts a new voice recording when inactive and finalizes
-     * the recording for immediate report submission when active.
+     * the recording according to the configured submission mode when active.
      */
     public void attach() {
+        attach(null, null);
+    }
 
+    public void attach(Runnable requestMicrophonePermission, Runnable recordingStateChanged) {
+        this.recordingStateChanged = recordingStateChanged;
         btnRecord.setOnClickListener(v -> {
 
             if (isRecording) {
 
-                // Finalize the recording and initiate report submission.
-                finishRecording(true);
+                finishRecording(autoSubmit);
 
+            } else if (requestMicrophonePermission != null
+                    && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                    != PackageManager.PERMISSION_GRANTED) {
+                requestMicrophonePermission.run();
             } else {
 
                 startTimedRecording();
@@ -296,8 +318,7 @@ public class VoiceRecorderController {
             }
 
             /**
-             * Automatically finalizes and submits the recording when
-             * the configured maximum recording duration expires.
+             * Finalizes the recording when the configured maximum duration expires.
              */
             @Override
             public void onFinish() {
@@ -313,11 +334,11 @@ public class VoiceRecorderController {
                 // countdown updates were delayed.
                 updateSubmissionAvailability(true);
 
-                // Automatically submit after the maximum recording duration.
-                finishRecording(true);
+                finishRecording(autoSubmit);
             }
 
         }.start();
+        notifyRecordingStateChanged();
     }
 
     /**
@@ -411,6 +432,18 @@ public class VoiceRecorderController {
         // Balance voice recording quality and storage requirements.
         recorder.setAudioEncodingBitRate(64000);
         recorder.setAudioSamplingRate(44100);
+
+        if (!autoSubmit) {
+            recorder.setMaxDuration((int) maxDurationMillis);
+            recorder.setMaxFileSize(ReportAudio.MAX_AUDIO_SIZE_BYTES);
+            recorder.setOnInfoListener((source, what, extra) -> {
+                if (source == recorder && isRecording
+                        && (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED
+                        || what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED)) {
+                    finishRecording(false);
+                }
+            });
+        }
 
         // Write the encoded audio directly to the temporary file.
         recorder.setOutputFile(audioFile.getAbsolutePath());
@@ -518,6 +551,7 @@ public class VoiceRecorderController {
                     "Recording failed. Please try again."
             );
         }
+        notifyRecordingStateChanged();
     }
     /**
      * Resets the recording controller to its default state.
@@ -572,6 +606,13 @@ public class VoiceRecorderController {
 
         // Clear any previous recording errors.
         tvRecordStatus.setText("");
+        notifyRecordingStateChanged();
+    }
+
+    private void notifyRecordingStateChanged() {
+        if (recordingStateChanged != null) {
+            recordingStateChanged.run();
+        }
     }
 
     /**

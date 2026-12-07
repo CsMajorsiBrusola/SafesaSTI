@@ -32,5 +32,7 @@
     <color name="conduct_restricted">#F87171</color>
     <color name="conduct_suspended">#C084FC</color>
     <color name="profile_security_accent">#38BDF8</color>
+    <color name="escalation_reason_surface">#222222</color>
+    <color name="escalation_reason_selected">#2B2B2B</color>
 
 </resources>

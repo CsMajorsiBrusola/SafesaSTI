@@ -138,6 +138,12 @@ public class MainActivity extends AppCompatActivity {
             );
 
     private VoiceRecorderController voiceController;
+    private final ActivityResultLauncher<String> escalationMicrophonePermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                if (reporterProfileController != null) {
+                    reporterProfileController.onEscalationMicrophonePermissionResult(granted);
+                }
+            });
     private SOSConfirmationDialogController confirmationDialog;
 
     // Components responsible for report submission and loading feedback.
@@ -284,11 +290,14 @@ public class MainActivity extends AppCompatActivity {
         requestBeaconNotificationPermission();
 
         // Register the device with Firebase Cloud Messaging.
-        registerFcm();
+        if (!BuildConfig.ESCALATION_EMULATOR) {
+            registerFcm();
+        }
     }
 
     private void setupReporterProfileAccess() {
-        reporterProfileController = new ReporterProfileController(this);
+        reporterProfileController = new ReporterProfileController(this,
+                () -> escalationMicrophonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO));
         reporterProfileButton = findViewById(R.id.btnReporterProfile);
         reporterProfileButton.setOnClickListener(view -> {
             if (canOpenReporterProfile()) {
@@ -1326,7 +1335,7 @@ public class MainActivity extends AppCompatActivity {
         } else {
 
             beaconHeader.setText(
-                    "SWIPE RED BUTTON\n"
+                    "DRAG RED BUTTON\n"
                             + "◄ MEDICAL  |  ▲ FIRE  |  SECURITY ►"
             );
         }

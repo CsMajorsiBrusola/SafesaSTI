@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_profile_surface"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/profileTitle"
+            style="@style/ReporterProfileTitle"
+            android:text="@string/profile_title"
+            android:layout_width="0dp"
+            android:layout_weight="1" />
+
+        <ImageButton
+            android:id="@+id/profileClose"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_reporter_profile_access"
+            android:scaleType="center"
+            android:contentDescription="@string/profile_close"
+            android:src="@drawable/ic_profile_close" />
+    </LinearLayout>
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipToPadding="false">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/profileName"
+                style="@style/ReporterProfileTitle"
+                android:text="@string/profile_loading"
+                android:textSize="22sp" />
+
+            <TextView
+                android:id="@+id/profileIdentity"
+                style="@style/ReporterProfileBody"
+                android:visibility="gone"
+                android:accessibilityLiveRegion="polite" />
+
+            <TextView
+                android:id="@+id/profileIdentityRetry"
+                style="@style/ReporterProfileAction"
+                android:text="@string/profile_retry"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/profileConductHeading"
+                    style="@style/ReporterProfileHeading"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/profile_conduct" />
+
+                <TextView
+                    android:id="@+id/profileClassification"
+                    style="@style/ReporterProfileClassification"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="8dp"
+                    android:layout_marginEnd="2dp"
+                    android:text="@string/profile_unavailable" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:baselineAligned="false">
+
+                <LinearLayout style="@style/ReporterProfileStat">
+
+                    <TextView
+                        android:id="@+id/profileReportCount"
+                        style="@style/ReporterProfileNumber" />
+
+                    <TextView
+                        style="@style/ReporterProfileStatLabel"
+                        android:text="@string/profile_stat_reports" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/ReporterProfileStat">
+
+                    <TextView
+                        android:id="@+id/profileRestrictionCount"
+                        style="@style/ReporterProfileNumber" />
+
+                    <TextView
+                        style="@style/ReporterProfileStatLabel"
+                        android:text="@string/profile_stat_restrictions" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/ReporterProfileStat">
+
+                    <TextView
+                        android:id="@+id/profileSuspensionCount"
+                        style="@style/ReporterProfileNumber" />
+
+                    <TextView
+                        style="@style/ReporterProfileStatLabel"
+                        android:text="@string/profile_stat_suspensions" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/profileConduct"
+                style="@style/ReporterProfileBody"
+                android:text="@string/profile_loading"
+                android:accessibilityLiveRegion="polite" />
+
+            <TextView
+                android:id="@+id/profileConductRetry"
+                style="@style/ReporterProfileAction"
+                android:text="@string/profile_retry"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_profile_card"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <TextView
+                    android:id="@+id/profileLatestHeading"
+                    style="@style/ReporterProfileHeading"
+                    android:text="@string/profile_latest" />
+
+                <TextView
+                    android:id="@+id/profileLatest"
+                    style="@style/ReporterProfileBody"
+                    android:text="@string/profile_loading"
+                    android:accessibilityLiveRegion="polite" />
+
+                <TextView
+                    android:id="@+id/profileLatestRetry"
+                    style="@style/ReporterProfileAction"
+                    android:layout_gravity="center_horizontal"
+                    android:text="@string/profile_retry"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/profileIncidentsToggle"
+                style="@style/ReporterProfileAction"
+                android:layout_width="match_parent"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    style="@style/ReporterProfileBody"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:importantForAccessibility="no"
+                    android:text="@string/profile_incidents"
+                    android:textColor="@color/profile_text_primary"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/profileIncidentsCount"
+                    style="@style/ReporterProfileBody"
+                    android:layout_width="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:drawablePadding="6dp"
+                    android:gravity="center_vertical"
+                    android:importantForAccessibility="no"
+                    app:drawableEndCompat="@drawable/ic_profile_expand" />
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/profileIncidentsPanel"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_profile_card"
+                android:padding="12dp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <com.safesasti.app.ui.IncidentListScrollView
+                    android:id="@+id/profileIncidentScroll"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:scrollbars="vertical"
+                    android:visibility="gone">
+                    <LinearLayout
+                        android:id="@+id/profileIncidents"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:divider="@drawable/divider_profile_incidents"
+                        android:dividerPadding="8dp"
+                        android:orientation="vertical"
+                        android:showDividers="middle" />
+                </com.safesasti.app.ui.IncidentListScrollView>
+                <TextView android:id="@+id/profileIncidentFeedback" style="@style/ReporterProfileBody" android:accessibilityLiveRegion="polite" />
+                <TextView
+                    android:id="@+id/profileIncidentsButton"
+                    style="@style/ReporterProfileAction"
+                    android:layout_gravity="center_horizontal"
+                    android:text="@string/profile_retry"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>
