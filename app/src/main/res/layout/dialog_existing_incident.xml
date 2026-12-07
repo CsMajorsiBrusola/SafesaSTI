@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_profile_surface">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+
+            <TextView
+                style="@style/ReporterProfileTitle"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="@string/existing_incident_title" />
+
+            <ImageButton
+                android:id="@id/profileClose"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_reporter_profile_access"
+                android:contentDescription="@string/profile_close"
+                android:scaleType="center"
+                android:src="@drawable/ic_profile_close" />
+        </LinearLayout>
+
+        <com.safesasti.app.ui.IncidentListScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scrollbars="none">
+
+            <RadioGroup
+                android:id="@+id/existingIncidentOptions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </com.safesasti.app.ui.IncidentListScrollView>
+
+        <android.widget.Button
+            android:id="@+id/existingIncidentEscalate"
+            style="@style/ReporterProfileAction"
+            android:layout_width="match_parent"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="@color/white"
+            android:gravity="center"
+            android:text="@string/existing_incident_escalate"
+            android:textAllCaps="false"
+            android:textColor="#101010" />
+
+        <android.widget.Button
+            android:id="@+id/existingIncidentNew"
+            style="@style/ReporterProfileAction"
+            android:layout_width="match_parent"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="@null"
+            android:gravity="center"
+            android:text="@string/existing_incident_new"
+            android:textAllCaps="false" />
+
+        <TextView
+            style="@style/ReporterProfileBody"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:text="@string/existing_incident_footer" />
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

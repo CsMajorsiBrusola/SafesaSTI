@@ -16,11 +16,15 @@ import android.util.Log;
 import android.view.View;
 import android.widget.TextView;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.text.format.DateUtils;
 
 import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 
 import com.google.firebase.Timestamp;
+import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestoreException;
@@ -35,10 +39,12 @@ import com.safesasti.app.data.ReportRateLimitRepository;
 import com.safesasti.app.data.UserSessionManager;
 import com.safesasti.app.model.ConductStatus;
 import com.safesasti.app.model.ReporterConductProfile;
+import com.safesasti.app.model.SOSMode;
 
 import java.text.DateFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 public final class ReporterProfileController {
     private final Context context;
@@ -48,6 +54,9 @@ public final class ReporterProfileController {
     private final ReportRateLimitRepository rateLimits;
     private final IncidentEscalationController escalation;
     private Dialog dialog;
+    private Dialog existingIncidentDialog;
+    private boolean checkingIncidents;
+    private int incidentCheckGeneration;
     private ReportTracking tracking;
 
     public ReporterProfileController(Context context, Runnable requestMicrophonePermission) {
@@ -117,6 +126,11 @@ public final class ReporterProfileController {
     }
 
     public void dismiss() {
+        incidentCheckGeneration++;
+        if (existingIncidentDialog != null) {
+            existingIncidentDialog.dismiss();
+            existingIncidentDialog = null;
+        }
         escalation.dismiss();
         Dialog opened = dialog;
         dialog = null;
@@ -126,6 +140,117 @@ public final class ReporterProfileController {
         }
         if (opened != null) {
             opened.dismiss();
+        }
+    }
+
+    public void checkExistingIncident(SOSMode mode, Runnable reportNew) {
+        if (checkingIncidents || existingIncidentDialog != null || escalation.isShowing()) {
+            return;
+        }
+        String uid = session.getFirebaseUid();
+        if (uid == null) {
+            reportNew.run();
+            return;
+        }
+        checkingIncidents = true;
+        int generation = ++incidentCheckGeneration;
+        Tasks.withTimeout(repository.getUnresolvedReports(uid), 3, TimeUnit.SECONDS)
+                .addOnCompleteListener(task -> {
+                    checkingIncidents = false;
+                    if (generation != incidentCheckGeneration
+                            || !uid.equals(session.getFirebaseUid())) {
+                        return;
+                    }
+                    List<DocumentSnapshot> matches = new ArrayList<>();
+                    if (task.isSuccessful() && !isUnconfirmed(task.getResult().getMetadata())) {
+                        for (DocumentSnapshot report : task.getResult()) {
+                            if (isDuplicateCandidate(uid, mode.name(), report.get("reporterUid"),
+                                    report.get("emergencyType"), report.get("status"))) {
+                                matches.add(report);
+                            }
+                        }
+                    }
+                    if (matches.isEmpty()) {
+                        reportNew.run();
+                    } else {
+                        showExistingIncidents(matches, uid, reportNew);
+                    }
+                });
+    }
+
+    static boolean isDuplicateCandidate(String uid, String category, Object owner,
+                                        Object reportCategory, Object status) {
+        return uid.equals(owner) && category.equals(reportCategory)
+                && IncidentEscalationController.isOpenStatus(status);
+    }
+
+    private void showExistingIncidents(List<DocumentSnapshot> matches, String uid, Runnable reportNew) {
+        Dialog opened = new Dialog(context);
+        existingIncidentDialog = opened;
+        opened.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        opened.setContentView(R.layout.dialog_existing_incident);
+        opened.setCanceledOnTouchOutside(true);
+        FirebaseAuth auth = FirebaseAuth.getInstance();
+        FirebaseAuth.AuthStateListener accountListener = ignored -> {
+            if (!uid.equals(session.getFirebaseUid())) {
+                opened.dismiss();
+            }
+        };
+        opened.setOnDismissListener(ignored -> {
+            auth.removeAuthStateListener(accountListener);
+            if (existingIncidentDialog == opened) {
+                existingIncidentDialog = null;
+            }
+        });
+        opened.findViewById(R.id.profileClose).setOnClickListener(view -> opened.dismiss());
+        RadioGroup options = opened.findViewById(R.id.existingIncidentOptions);
+        for (int i = 0; i < matches.size(); i++) {
+            DocumentSnapshot report = matches.get(i);
+            RadioButton option = new RadioButton(context);
+            option.setId(i + 1);
+            option.setMinHeight(dp(48));
+            option.setPadding(dp(12), dp(8), dp(12), dp(8));
+            option.setTextColor(ContextCompat.getColor(context, R.color.profile_text_primary));
+            option.setButtonTintList(ContextCompat.getColorStateList(context, R.color.profile_text_primary));
+            option.setBackgroundResource(R.drawable.bg_profile_action);
+            Object submitted = report.get("createdAt");
+            Long count = IncidentEscalationRepository.summaryFromReport(report).getCount();
+            CharSequence details = describeReport(report, false);
+            if (submitted instanceof Timestamp) {
+                details = TextUtils.concat(details, "\n", DateUtils.getRelativeTimeSpanString(
+                        ((Timestamp) submitted).toDate().getTime(),
+                        System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS));
+            }
+            if (count != null) {
+                details = TextUtils.concat(details, "\n", context.getString(R.string.existing_incident_count, count));
+            }
+            option.setText(details);
+            RadioGroup.LayoutParams params = new RadioGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.bottomMargin = dp(4);
+            options.addView(option, params);
+        }
+        options.check(1);
+        opened.findViewById(R.id.existingIncidentEscalate).setOnClickListener(view -> {
+            int selected = options.getCheckedRadioButtonId() - 1;
+            opened.dismiss();
+            if (uid.equals(session.getFirebaseUid()) && selected >= 0 && selected < matches.size()) {
+                escalation.show(matches.get(selected), true);
+            }
+        });
+        opened.findViewById(R.id.existingIncidentNew).setOnClickListener(view -> {
+            opened.dismiss();
+            if (uid.equals(session.getFirebaseUid())) {
+                reportNew.run();
+            }
+        });
+        opened.show();
+        auth.addAuthStateListener(accountListener);
+        Window window = opened.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.setLayout(Math.min(context.getResources().getDisplayMetrics().widthPixels
+                    - dp(32), dp(480)), ViewGroup.LayoutParams.WRAP_CONTENT);
         }
     }
 

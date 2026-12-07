@@ -68,4 +68,9 @@
     <string name="escalation_failure">Could not submit the escalation.</string>
     <string name="escalation_action_count">Escalate Incident - %1$d</string>
     <string name="escalation_acknowledgement_counts">Acknowledged: %1$d · Awaiting acknowledgment: %2$d</string>
+    <string name="existing_incident_title">Existing Incident</string>
+    <string name="existing_incident_count">Escalations: %1$d</string>
+    <string name="existing_incident_escalate">Escalate existing incident</string>
+    <string name="existing_incident_new">Report a new emergency</string>
+    <string name="existing_incident_footer">If this is a separate emergency, submit a new report.</string>
 </resources>

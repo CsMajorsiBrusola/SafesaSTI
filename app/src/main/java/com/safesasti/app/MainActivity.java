@@ -543,7 +543,12 @@ public class MainActivity extends AppCompatActivity {
 
                         if (currentState == AppState.IDLE) {
 
-                            enterReportingState(mode);
+                            categoryPreviewActive = false;
+                            themeStyler.applyIdleTheme();
+                            refreshRestrictionUi();
+                            synchronizeBeaconUi();
+                            reporterProfileController.checkExistingIncident(mode,
+                                    () -> enterReportingState(mode));
                         }
                     }
 
@@ -751,12 +756,7 @@ public class MainActivity extends AppCompatActivity {
 
         boolean restricted = isReportingRestricted();
 
-        // Disable emergency reporting gestures during RCMS restrictions
-        // while preserving Rescue Beacon long-press functionality.
-        if (dragController != null) {
-
-            dragController.setReportingEnabled(!restricted);
-        }
+        // Category selection also provides access to escalation during restrictions.
 
         // Close the reporting form if a restriction is discovered.
         if (restricted && currentState == AppState.REPORTING) {

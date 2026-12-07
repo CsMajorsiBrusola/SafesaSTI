@@ -35,8 +35,16 @@ public final class ReporterProfileRepository {
 
     public ListenerRegistration observeUnresolvedReports(String uid,
                                                           EventListener<QuerySnapshot> listener) {
-        return reportsFor(uid).whereIn("status", Arrays.asList("pending", "responding"))
+        return unresolvedReports(uid)
                 .addSnapshotListener(MetadataChanges.INCLUDE, listener);
+    }
+
+    public Task<QuerySnapshot> getUnresolvedReports(String uid) {
+        return unresolvedReports(uid).get(Source.SERVER);
+    }
+
+    private Query unresolvedReports(String uid) {
+        return reportsFor(uid).whereIn("status", Arrays.asList("pending", "responding"));
     }
 
     private Query reportsFor(String uid) {

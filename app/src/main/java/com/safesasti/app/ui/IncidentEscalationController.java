@@ -103,6 +103,7 @@ final class IncidentEscalationController {
     private final Runnable requestMicrophonePermission;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private Dialog dialog;
+    private FirebaseAuth.AuthStateListener accountListener;
     private Runnable dismissAfterSuccess;
     private Dialog pendingMicrophoneDialog;
     private DocumentSnapshot incident;
@@ -123,8 +124,15 @@ final class IncidentEscalationController {
     }
 
     static boolean isEligible(DocumentSnapshot report) {
-        Object status = report.get("status");
+        return isOpenStatus(report.get("status"));
+    }
+
+    static boolean isOpenStatus(Object status) {
         return "pending".equals(status) || "responding".equals(status);
+    }
+
+    boolean isShowing() {
+        return dialog != null || submissionInFlight;
     }
 
     void show(DocumentSnapshot report, boolean confirmed) {
@@ -148,6 +156,12 @@ final class IncidentEscalationController {
                 release();
             }
         });
+        accountListener = ignored -> {
+            if (dialog == opened && !isCurrentOwner(report)) {
+                dismiss();
+            }
+        };
+        FirebaseAuth.getInstance().addAuthStateListener(accountListener);
 
         ViewCompat.setAccessibilityHeading(opened.findViewById(R.id.escalationTitle), true);
         ViewCompat.setAccessibilityHeading(opened.findViewById(R.id.escalationReasonHeading), true);
@@ -280,6 +294,10 @@ final class IncidentEscalationController {
 
     private void release() {
         stopCountdown();
+        if (accountListener != null) {
+            FirebaseAuth.getInstance().removeAuthStateListener(accountListener);
+            accountListener = null;
+        }
         if (dismissAfterSuccess != null) {
             mainHandler.removeCallbacks(dismissAfterSuccess);
             dismissAfterSuccess = null;
