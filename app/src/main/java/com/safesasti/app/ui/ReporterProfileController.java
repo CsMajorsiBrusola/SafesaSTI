@@ -37,7 +37,6 @@ import com.safesasti.app.data.IncidentEscalationRepository;
 import com.safesasti.app.data.ReporterProfileRepository;
 import com.safesasti.app.data.ReportRateLimitRepository;
 import com.safesasti.app.data.UserSessionManager;
-import com.safesasti.app.model.ConductStatus;
 import com.safesasti.app.model.ReporterConductProfile;
 import com.safesasti.app.model.SOSMode;
 
@@ -207,7 +206,7 @@ public final class ReporterProfileController {
         for (int i = 0; i < matches.size(); i++) {
             DocumentSnapshot report = matches.get(i);
             RadioButton option = new RadioButton(context);
-            option.setId(i + 1);
+            option.setId(View.generateViewId());
             option.setMinHeight(dp(48));
             option.setPadding(dp(12), dp(8), dp(12), dp(8));
             option.setTextColor(ContextCompat.getColor(context, R.color.profile_text_primary));
@@ -230,9 +229,13 @@ public final class ReporterProfileController {
             params.bottomMargin = dp(4);
             options.addView(option, params);
         }
-        options.check(1);
+        if (options.getChildCount() > 0) {
+            options.check(options.getChildAt(0).getId());
+        }
         opened.findViewById(R.id.existingIncidentEscalate).setOnClickListener(view -> {
-            int selected = options.getCheckedRadioButtonId() - 1;
+            int checkedId = options.getCheckedRadioButtonId();
+            View selectedView = options.findViewById(checkedId);
+            int selected = options.indexOfChild(selectedView);
             opened.dismiss();
             if (uid.equals(session.getFirebaseUid()) && selected >= 0 && selected < matches.size()) {
                 escalation.show(matches.get(selected), true);
@@ -350,31 +353,12 @@ public final class ReporterProfileController {
     }
 
     private void showConduct(Dialog opened, ReporterConductProfile profile, boolean cached) {
-        ConductStatus status = rateLimits.hasCachedStatus()
-                ? rateLimits.getConductStatus() : null;
-        TextView classification = opened.findViewById(R.id.profileClassification);
-        classification.setText(value(status == null ? null : status.getDisplayName()));
-        classification.setTextColor(ContextCompat.getColor(context, conductColor(status)));
         setCount(opened, R.id.profileReportCount, profile.getTotalReports());
         setCount(opened, R.id.profileRestrictionCount, profile.getTotalRestrictions());
         setCount(opened, R.id.profileSuspensionCount, profile.getTotalSuspensions());
         TextView feedback = opened.findViewById(R.id.profileConduct);
         feedback.setText(cached ? context.getString(R.string.profile_cached) : "");
         feedback.setVisibility(cached ? View.VISIBLE : View.GONE);
-    }
-
-    private int conductColor(ConductStatus status) {
-        if (status == null) {
-            return R.color.profile_text_secondary;
-        }
-        switch (status) {
-            case GOOD_STANDING: return R.color.conduct_good_standing;
-            case CAUTIONED: return R.color.conduct_cautioned;
-            case FLAGGED: return R.color.conduct_flagged;
-            case RESTRICTED: return R.color.conduct_restricted;
-            case SUSPENDED: return R.color.conduct_suspended;
-            default: return R.color.profile_text_secondary;
-        }
     }
 
     private void setCount(Dialog opened, int id, long count) {

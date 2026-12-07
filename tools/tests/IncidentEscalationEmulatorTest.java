@@ -260,11 +260,191 @@ class IncidentEscalationEmulatorTest {
             check(names.contains(DOCS + "/" + pending) && names.contains(DOCS + "/" + responding)
                     && !names.contains(DOCS + "/" + resolved), "Unresolved result");
         });
+        runAdaptiveRcms();
         System.out.printf("RESULT: %d passed, %d failed%n", passed, failed);
         CHANNEL.shutdownNow();
         if (failed > 0) {
             System.exit(1);
         }
+    }
+
+    private static final int[] COOLDOWNS = {0, 0, 60, 0, 0, 180, 0, 300, 600, 86400};
+    private static final int[] RESETS = {60, 180, 300, 600, 900, 1200, 1800, 2700, 3600, 86400};
+
+    private static void runAdaptiveRcms() {
+        for (int i = 1; i <= 10; i++) {
+            int count = i;
+            run("RCMS exact tier " + count, () -> {
+                String uid = sosUser("tier-" + count);
+                if (count > 1) seedRate(uid, count - 1, COOLDOWNS[count - 2] + 2, false);
+                denied(commit(uid, null, sosWrites(uid, "bad-reset-" + uid, count,
+                        RESETS[count - 1] + 1, count > 1)));
+                List<Object> wrongCooldown = sosWrites(uid, "bad-cooldown-" + uid, count,
+                        RESETS[count - 1], count > 1);
+                Map<String, Object> altered = rateFields(count, RESETS[count - 1], "bad-cooldown-" + uid);
+                altered.put("cooldownSeconds", integer(COOLDOWNS[count - 1] + 1));
+                wrongCooldown.set(2, update("reportRateLimits/" + uid, altered, List.of(),
+                        List.of("lastReportAt"), count > 1));
+                denied(commit(uid, null, wrongCooldown));
+                ok(commit(uid, null, sosWrites(uid, "accepted-" + uid, count, RESETS[count - 1], count > 1)));
+                JsonObject stored = fields(ok(get("reportRateLimits/" + uid, ADMIN, null)));
+                check(number(stored, "reportsUsed") == count, "Counter did not advance");
+                check(number(stored, "cooldownSeconds") == COOLDOWNS[count - 1], "Wrong cooldown");
+                check(number(stored, "inactivityResetSeconds") == RESETS[count - 1], "Wrong reset duration");
+            });
+        }
+        run("RCMS before expiry, premature reset and rollback", () -> {
+            String uid = sosUser("before");
+            String rate = "reportRateLimits/" + uid;
+            String profile = "reporterConductProfiles/" + uid;
+            seedRate(uid, 2, 175, false);
+            seed(profile, lifetimeFields(7, 2, 1, "prior"));
+            JsonObject before = ok(get(rate, ADMIN, null));
+            JsonObject lifetime = ok(get(profile, ADMIN, null));
+            String id = "rollback-" + uid;
+            denied(commit(uid, null, sosWrites(uid, id, 1, 60, true, 7, 2, 1)));
+            check(before.equals(ok(get(rate, ADMIN, null))), "Rate limit changed after denied commit");
+            check(lifetime.equals(ok(get(profile, ADMIN, null))), "Lifetime profile changed");
+            missing(get("reports/" + id, ADMIN, null));
+            missing(get("reportAudio/" + id, ADMIN, null));
+            ok(commit(uid, null, sosWrites(uid, "increment-" + uid, 3, 300, true, 7, 2, 1)));
+        });
+        run("RCMS after expiry, lazy reset and lifetime preservation", () -> {
+            String uid = sosUser("after");
+            String rate = "reportRateLimits/" + uid;
+            String profile = "reporterConductProfiles/" + uid;
+            seedRate(uid, 2, 182, false);
+            seed(profile, lifetimeFields(7, 2, 1, "prior"));
+            check(number(fields(ok(get(rate, ADMIN, null))), "reportsUsed") == 2, "Unexpected standalone reset");
+            denied(commit(uid, null, sosWrites(uid, "late-increment-" + uid, 3, 300, true, 7, 2, 1)));
+            String id = "reset-" + uid;
+            ok(sosTransaction(uid, id, 1, 60, 7, 2, 1));
+            check(number(fields(ok(get(rate, ADMIN, null))), "reportsUsed") == 1, "Reset did not start at one");
+            JsonObject stats = fields(ok(get(profile, ADMIN, null)));
+            check(number(stats, "totalReports") == 8 && number(stats, "totalRestrictions") == 2
+                    && number(stats, "totalSuspensions") == 1, "Lifetime statistics changed incorrectly");
+            ok(get("reportAudio/" + id, ADMIN, null));
+            JsonObject snapshot = ok(get(rate, ADMIN, null));
+            ok(submit("reports/" + id, "rcms-independent", uid, HIGH, true));
+            check(snapshot.equals(ok(get(rate, ADMIN, null))), "Escalation changed SOS state");
+            check(stats.equals(fields(ok(get(profile, ADMIN, null)))), "Escalation changed lifetime counters");
+        });
+        run("RCMS cooldown enforced independently and report 10 lasts 24 hours", () -> {
+            String uid = sosUser("locked");
+            seedRate(uid, 10, 86395, false);
+            denied(commit(uid, null, sosWrites(uid, "early-" + uid, 1, 60, true)));
+            seedRate(uid, 10, 86402, false);
+            ok(commit(uid, null, sosWrites(uid, "expired-" + uid, 1, 60, true)));
+            String independent = sosUser("independent");
+            // Administrative fixture deliberately puts inactivity before cooldown.
+            seedRate(independent, 3, 30, false, 1);
+            denied(commit(independent, null, sosWrites(independent, "blocked-" + uid, 1, 60, true)));
+        });
+        run("RCMS legacy window before and after 24 hours", () -> {
+            String uid = sosUser("legacy");
+            seedRate(uid, 2, 181, true);
+            denied(commit(uid, null, sosWrites(uid, "legacy-early-" + uid, 1, 60, true)));
+            ok(commit(uid, null, sosWrites(uid, "legacy-upgrade-" + uid, 3, 300, true)));
+            check(number(fields(ok(get("reportRateLimits/" + uid, ADMIN, null))),
+                    "inactivityResetSeconds") == 300, "Missing upgraded duration");
+            String expired = sosUser("legacy-expired");
+            seedRate(expired, 2, 86402, true);
+            ok(commit(expired, null, sosWrites(expired, "legacy-reset-" + uid, 1, 60, true)));
+        });
+        run("RCMS downgrade, standalone and cross-account writes denied", () -> {
+            String uid = sosUser("ownership");
+            seedRate(uid, 1, 2, false);
+            String path = "reportRateLimits/" + uid;
+            JsonObject before = ok(get(path, ADMIN, null));
+            denied(commit(uid, null, sosWrites(uid, "downgrade-" + uid, 2, null, true)));
+            denied(commit(uid, null, List.of(update(path, Map.of(), List.of("inactivityResetSeconds"),
+                    List.of(), true))));
+            Object validRate = sosWrites(uid, "standalone-" + uid, 2, 180, true).get(2);
+            denied(commit(uid, null, List.of(validRate)));
+            denied(commit(OTHER, null, List.of(validRate)));
+            check(before.equals(ok(get(path, ADMIN, null))), "Unauthorized change persisted");
+        });
+        run("RCMS simultaneous submissions cannot reuse a counter or skip cooldown", () -> {
+            String uid = sosUser("concurrent");
+            seedRate(uid, 2, 2, false);
+            String a = "race-a-" + uid;
+            String b = "race-b-" + uid;
+            CompletableFuture<Response> first = CompletableFuture.supplyAsync(() -> commit(uid, null,
+                    sosWrites(uid, a, 3, 300, true)));
+            CompletableFuture<Response> second = CompletableFuture.supplyAsync(() -> commit(uid, null,
+                    sosWrites(uid, b, 3, 300, true)));
+            Response x = first.join();
+            Response y = second.join();
+            check((x.status == 200) != (y.status == 200), "Exactly one submission must commit: " + x + ", " + y);
+            denied(commit(uid, null, sosWrites(uid, "race-retry-" + uid, 4, 600, true, 1, 1, 0)));
+            JsonObject state = fields(ok(get("reportRateLimits/" + uid, ADMIN, null)));
+            check(number(state, "reportsUsed") == 3, "Concurrent submission changed counter twice");
+            missing(get("reports/" + (x.status == 200 ? b : a), ADMIN, null));
+        });
+    }
+
+    private static String sosUser(String label) {
+        String uid = label + "-" + RUN;
+        seed("users/" + uid, Map.of("accountStatus", string("active"),
+                "identificationNumber", string("20260000001"), "fullName", string("Fixture"),
+                "role", string("STUDENT")));
+        return uid;
+    }
+
+    private static Map<String, Object> rateFields(int count, Integer reset, String id) {
+        int level = count >= 9 ? 4 : count >= 8 ? 3 : count >= 6 ? 2 : count >= 3 ? 1 : 0;
+        String[] statuses = {"GOOD_STANDING", "CAUTIONED", "FLAGGED", "RESTRICTED", "SUSPENDED"};
+        Map<String, Object> fields = new java.util.HashMap<>(Map.of("reportsUsed", integer(count),
+                "cooldownSeconds", integer(COOLDOWNS[count - 1]), "restrictionLevel", integer(level),
+                "conductStatus", string(statuses[level]), "lastReportId", string(id)));
+        if (reset != null) fields.put("inactivityResetSeconds", integer(reset));
+        return fields;
+    }
+
+    private static void seedRate(String uid, int count, long age, boolean legacy) {
+        seedRate(uid, count, age, legacy, RESETS[count - 1]);
+    }
+
+    private static void seedRate(String uid, int count, long age, boolean legacy, int reset) {
+        Map<String, Object> rate = rateFields(count, legacy ? null : reset, "prior");
+        rate.put("lastReportAt", timestamp(Instant.now().minusSeconds(age)));
+        seed("reportRateLimits/" + uid, rate);
+    }
+
+    private static Map<String, Object> lifetimeFields(int reports, int restrictions, int suspensions, String id) {
+        return new java.util.HashMap<>(Map.of("totalReports", integer(reports),
+                "totalRestrictions", integer(restrictions), "totalSuspensions", integer(suspensions),
+                "lastReportId", string(id), "lastUpdatedAt", timestamp(Instant.now())));
+    }
+
+    private static List<Object> sosWrites(String uid, String id, int count, Integer reset, boolean existingRate) {
+        return sosWrites(uid, id, count, reset, existingRate, 0, 0, 0);
+    }
+
+    private static List<Object> sosWrites(String uid, String id, int count, Integer reset, boolean existingRate,
+                                          int lifetime, int restrictions, int suspensions) {
+        Map<String, Object> report = Map.of("reporterUid", string(uid), "identificationNumber", string("20260000001"),
+                "fullName", string("Fixture"), "role", string("STUDENT"), "emergencyType", string("MEDICAL"),
+                "status", string("pending"), "audioDocumentId", string(id), "isTest", Map.of("booleanValue", true));
+        Map<String, Object> recording = new java.util.HashMap<>(audioFields());
+        recording.put("reporterUid", string(uid));
+        Map<String, Object> profile = lifetimeFields(lifetime + 1, restrictions + (COOLDOWNS[count - 1] > 0 ? 1 : 0),
+                suspensions + (count == 10 ? 1 : 0), id);
+        profile.remove("lastUpdatedAt");
+        return new ArrayList<>(List.of(update("reports/" + id, report, List.of(), List.of("createdAt"), false),
+                update("reportAudio/" + id, recording, List.of(), List.of("createdAt"), false),
+                update("reportRateLimits/" + uid, rateFields(count, reset, id), List.of(),
+                        List.of("lastReportAt"), existingRate),
+                update("reporterConductProfiles/" + uid, profile, List.of(),
+                        List.of("lastUpdatedAt"), lifetime > 0)));
+    }
+
+    private static Response sosTransaction(String uid, String id, int count, int reset,
+                                            int lifetime, int restrictions, int suspensions) {
+        String transaction = begin(uid);
+        ok(get("reportRateLimits/" + uid, uid, transaction));
+        ok(get("reporterConductProfiles/" + uid, uid, transaction));
+        return commit(uid, transaction, sosWrites(uid, id, count, reset, true, lifetime, restrictions, suspensions));
     }
 
     private static String seedExisting(String scenario, boolean withAudio) {

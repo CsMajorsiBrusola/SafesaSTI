@@ -18,6 +18,7 @@ android {
     defaultConfig {
         buildConfigField("boolean", "ESCALATION_EMULATOR", "false")
         buildConfigField("boolean", "ESCALATION_LIVE_TEST", "false")
+        buildConfigField("boolean", "ADAPTIVE_RCMS", "false")
 
         // Unique application identifier.
         applicationId = "com.safesasti.app"
@@ -41,6 +42,7 @@ android {
             // Permit controlled live testing only in a debuggable build.
             // Keep Firebase routing and normal SOS/FCM behavior on the live project.
             buildConfigField("boolean", "ESCALATION_LIVE_TEST", "true")
+            buildConfigField("boolean", "ADAPTIVE_RCMS", "true")
         }
 
         release {
@@ -57,6 +59,7 @@ android {
             matchingFallbacks += "debug"
             buildConfigField("boolean", "ESCALATION_EMULATOR", "true")
             buildConfigField("boolean", "ESCALATION_LIVE_TEST", "false")
+            buildConfigField("boolean", "ADAPTIVE_RCMS", "true")
         }
     }
 

@@ -14,6 +14,32 @@ package com.safesasti.app.model;
  * notification reception, or Rescue Beacon functionality.
  */
 public final class ReportRateLimit {
+    private static final int[] INACTIVITY_SECONDS = {
+            60, 180, 300, 600, 900, 1200, 1800, 2700, 3600, 86400
+    };
+
+    public static long getInactivityResetSeconds(int reportsUsed) {
+        if (reportsUsed < 1 || reportsUsed > INACTIVITY_SECONDS.length) {
+            throw new IllegalArgumentException("Invalid report count");
+        }
+        return INACTIVITY_SECONDS[reportsUsed - 1];
+    }
+
+    public static long readInactivityResetSeconds(int reportsUsed, boolean present, Object value) {
+        if (!present) {
+            return RECOVERY_PERIOD / 1000L;
+        }
+        long expected = getInactivityResetSeconds(reportsUsed);
+        if (!(value instanceof Long) || (Long) value != expected) {
+            throw new IllegalArgumentException("Invalid inactivity reset duration");
+        }
+        return expected;
+    }
+
+    public static boolean hasInactivityExpired(long now, long lastReportAt, long resetSeconds) {
+        return lastReportAt > 0 && now >= lastReportAt + resetSeconds * 1000L;
+    }
+
 
     // ============================================================
     // TIME CONSTANTS

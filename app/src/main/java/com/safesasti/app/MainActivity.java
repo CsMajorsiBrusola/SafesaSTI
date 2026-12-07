@@ -40,7 +40,6 @@ import com.safesasti.app.data.ReportRepository;
 import com.safesasti.app.data.UserSessionManager;
 import com.safesasti.app.messaging.NotificationTopicManager;
 import com.safesasti.app.model.AppState;
-import com.safesasti.app.model.ConductStatus;
 import com.safesasti.app.model.SOSMode;
 import com.safesasti.app.ui.AudioWaveformView;
 import com.safesasti.app.ui.RadialDragController;
@@ -631,15 +630,12 @@ public class MainActivity extends AppCompatActivity {
                         new ReportRateLimitController.Listener() {
 
                             /**
-                             * Updates the interface when locally cached
-                             * reporter conduct information changes.
+                             * Updates the interface when locally cached\n                             * reporting restriction information changes.
                              *
-                             * @param status Current conduct status.
                              * @param reportsUsed Accepted report count.
                              */
                             @Override
                             public void onStatusChanged(
-                                    ConductStatus status,
                                     int reportsUsed
                             ) {
 
@@ -650,14 +646,12 @@ public class MainActivity extends AppCompatActivity {
                              * Displays the restricted interface when
                              * reporting access is unavailable.
                              *
-                             * @param status Current conduct status.
                              * @param remainingMillis Remaining duration.
                              * @param fullySuspended True when a full
                              *                       suspension is active.
                              */
                             @Override
                             public void onReportingBlocked(
-                                    ConductStatus status,
                                     long remainingMillis,
                                     boolean fullySuspended
                             ) {
@@ -1261,6 +1255,7 @@ public class MainActivity extends AppCompatActivity {
      *
      * <p>Does not start or stop distress audio playback.
      */
+    @SuppressLint("SetTextI18n")
     private void synchronizeBeaconUi() {
 
         // Ensure the required visual components are available.

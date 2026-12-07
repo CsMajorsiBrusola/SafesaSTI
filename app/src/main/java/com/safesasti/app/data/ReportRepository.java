@@ -767,8 +767,16 @@ public class ReportRepository {
                 //
                 // Only the temporary reporting cycle resets.
                 // Permanent conduct statistics remain unchanged.
-                if (now - lastReportAt
-                        >= ReportRateLimit.RECOVERY_PERIOD) {
+                long resetSeconds;
+                try {
+                    resetSeconds = ReportRateLimit.readInactivityResetSeconds(previousReports,
+                            rateLimitDocument.contains("inactivityResetSeconds"),
+                            rateLimitDocument.get("inactivityResetSeconds"));
+                } catch (IllegalArgumentException invalidDuration) {
+                    throw new FirebaseFirestoreException("Invalid inactivity reset duration.",
+                            FirebaseFirestoreException.Code.FAILED_PRECONDITION);
+                }
+                if (ReportRateLimit.hasInactivityExpired(now, lastReportAt, resetSeconds)) {
 
                     previousReports = 0;
                 }
@@ -824,6 +832,12 @@ public class ReportRepository {
                             nextReports
                     ) / 1000L;
 
+            boolean adaptiveReset = BuildConfig.ADAPTIVE_RCMS;
+            if (!adaptiveReset && rateLimitDocument.contains("inactivityResetSeconds")) {
+                throw new FirebaseFirestoreException("Adaptive reporting requires an updated build.",
+                        FirebaseFirestoreException.Code.FAILED_PRECONDITION);
+            }
+
             // Construct the new temporary restriction state.
             Map<String, Object> rateLimitData =
                     new HashMap<>();
@@ -847,6 +861,11 @@ public class ReportRepository {
                     "cooldownSeconds",
                     nextCooldownSeconds
             );
+
+            if (adaptiveReset) {
+                rateLimitData.put("inactivityResetSeconds",
+                        ReportRateLimit.getInactivityResetSeconds(nextReports));
+            }
 
             rateLimitData.put(
                     "lastReportAt",
@@ -955,7 +974,10 @@ public class ReportRepository {
                             status.getLevel(),
                             nextReports,
                             cooldownSeconds,
-                            trustedReportTime
+                            trustedReportTime,
+                            BuildConfig.ADAPTIVE_RCMS
+                                    ? ReportRateLimit.getInactivityResetSeconds(nextReports)
+                                    : ReportRateLimit.RECOVERY_PERIOD / 1000L
                     );
 
                 } else {

@@ -264,8 +264,7 @@ public class ReportRateLimitRepository {
 
         // Reject references when the boot session
         // cannot be reliably identified.
-        if (cachedBootCount == INVALID_BOOT_COUNT
-                || currentBootCount == INVALID_BOOT_COUNT
+        if (currentBootCount == INVALID_BOOT_COUNT
                 || cachedBootCount != currentBootCount) {
 
             return false;
@@ -682,7 +681,8 @@ public class ReportRateLimitRepository {
                     0,
                     0,
                     0L,
-                    0L
+                    0L,
+                    ReportRateLimit.RECOVERY_PERIOD / 1000L
             );
 
             return;
@@ -749,7 +749,10 @@ public class ReportRateLimitRepository {
                 level.intValue(),
                 reports.intValue(),
                 cooldownSeconds,
-                lastReportAt
+                lastReportAt,
+                ReportRateLimit.readInactivityResetSeconds(reports.intValue(),
+                        document.contains("inactivityResetSeconds"),
+                        document.get("inactivityResetSeconds"))
         );
     }
 
@@ -780,7 +783,8 @@ public class ReportRateLimitRepository {
             int restrictionLevel,
             int reportsUsed,
             long cooldownSeconds,
-            long lastReportAt) {
+            long lastReportAt,
+            long inactivityResetSeconds) {
 
         if (uid == null
                 || !uid.equals(getCurrentUid())) {
@@ -797,6 +801,7 @@ public class ReportRateLimitRepository {
                         : 0L;
 
         preferences.edit()
+                .putLong(key(uid, "inactivityResetSeconds"), inactivityResetSeconds)
 
                 .putInt(
                         key(uid, "restrictionLevel"),
@@ -881,18 +886,6 @@ public class ReportRateLimitRepository {
     }
 
     /**
-     * Returns the cached reporter conduct classification.
-     *
-     * @return Current ConductStatus.
-     */
-    public ConductStatus getConductStatus() {
-
-        return ConductStatus.fromLevel(
-                getRestrictionLevel()
-        );
-    }
-
-    /**
      * Returns the successful report count.
      *
      * @return Number of reports in the current cycle.
@@ -901,7 +894,7 @@ public class ReportRateLimitRepository {
 
         String uid = getCurrentUid();
 
-        if (uid == null) {
+        if (uid == null || isRecoveryEligible()) {
             return 0;
         }
 
@@ -1101,7 +1094,9 @@ public class ReportRateLimitRepository {
             return false;
         }
 
-        return trustedNow - lastReportAt
-                >= ReportRateLimit.RECOVERY_PERIOD;
+        String uid = getCurrentUid();
+        return uid != null && ReportRateLimit.hasInactivityExpired(trustedNow, lastReportAt,
+                preferences.getLong(key(uid, "inactivityResetSeconds"),
+                        ReportRateLimit.RECOVERY_PERIOD / 1000L));
     }
 }

@@ -7,7 +7,6 @@ import android.os.SystemClock;
 import android.util.Log;
 
 import com.safesasti.app.data.ReportRateLimitRepository;
-import com.safesasti.app.model.ConductStatus;
 
 import java.util.Locale;
 
@@ -113,26 +112,22 @@ public class ReportRateLimitController {
     public interface Listener {
 
         /**
-         * Called when locally cached conduct information changes.
+         * Called when locally cached reporting restrictions changes.
          *
-         * @param status Current reporter conduct status.
          * @param reportsUsed Number of reports in the current cycle.
          */
         void onStatusChanged(
-                ConductStatus status,
                 int reportsUsed
         );
 
         /**
          * Called when reporting access is temporarily unavailable.
          *
-         * @param status Current reporter conduct status.
          * @param remainingMillis Remaining restriction duration,
          *                        or -1 when verification is required.
          * @param fullySuspended True when a full suspension is active.
          */
         void onReportingBlocked(
-                ConductStatus status,
                 long remainingMillis,
                 boolean fullySuspended
         );
@@ -1017,7 +1012,6 @@ public class ReportRateLimitController {
         }
 
         listener.onStatusChanged(
-                repository.getConductStatus(),
                 repository.getReportsUsed()
         );
     }
@@ -1033,7 +1027,6 @@ public class ReportRateLimitController {
         }
 
         listener.onReportingBlocked(
-                repository.getConductStatus(),
                 getRemainingCooldownMillis(),
                 isFullySuspended()
         );
@@ -1105,16 +1098,6 @@ public class ReportRateLimitController {
     public boolean hasTrustedTime() {
 
         return repository.hasTrustedTime();
-    }
-
-    /**
-     * Retrieves the reporter's current conduct status.
-     *
-     * @return Current locally cached conduct status.
-     */
-    public ConductStatus getConductStatus() {
-
-        return repository.getConductStatus();
     }
 
     /**
