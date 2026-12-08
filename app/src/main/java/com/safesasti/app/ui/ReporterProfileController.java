@@ -28,16 +28,13 @@ import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestoreException;
-import com.google.firebase.firestore.Source;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.SnapshotMetadata;
 import com.safesasti.app.R;
-import com.safesasti.app.data.ReporterConductRepository;
 import com.safesasti.app.data.IncidentEscalationRepository;
 import com.safesasti.app.data.ReporterProfileRepository;
 import com.safesasti.app.data.ReportRateLimitRepository;
 import com.safesasti.app.data.UserSessionManager;
-import com.safesasti.app.model.ReporterConductProfile;
 import com.safesasti.app.model.SOSMode;
 
 import java.text.DateFormat;
@@ -48,7 +45,6 @@ import java.util.concurrent.TimeUnit;
 public final class ReporterProfileController {
     private final Context context;
     private final UserSessionManager session;
-    private final ReporterConductRepository conduct = new ReporterConductRepository();
     private final ReporterProfileRepository repository = new ReporterProfileRepository();
     private final ReportRateLimitRepository rateLimits;
     private final IncidentEscalationController escalation;
@@ -56,14 +52,22 @@ public final class ReporterProfileController {
     private Dialog existingIncidentDialog;
     private boolean checkingIncidents;
     private int incidentCheckGeneration;
+    private int activityLoadGeneration;
     private ReportTracking tracking;
 
-    public ReporterProfileController(Context context, Runnable requestMicrophonePermission) {
+    public ReporterProfileController(Context context, Runnable requestMicrophonePermission,
+                                     long confirmationTimeoutMs) {
         this.context = context;
         session = new UserSessionManager(context);
         rateLimits = new ReportRateLimitRepository(context);
         escalation = new IncidentEscalationController(context,
-                new IncidentEscalationRepository(rateLimits), requestMicrophonePermission);
+                new IncidentEscalationRepository(rateLimits), requestMicrophonePermission,
+                confirmationTimeoutMs, () -> {
+                    String uid = session.getFirebaseUid();
+                    if (dialog != null && uid != null) {
+                        loadReportingActivity(dialog, uid);
+                    }
+                });
     }
 
     public void onEscalationMicrophonePermissionResult(boolean granted) {
@@ -82,7 +86,7 @@ public final class ReporterProfileController {
         opened.requestWindowFeature(Window.FEATURE_NO_TITLE);
         opened.setContentView(R.layout.dialog_reporter_profile);
         ViewCompat.setAccessibilityHeading(opened.findViewById(R.id.profileTitle), true);
-        ViewCompat.setAccessibilityHeading(opened.findViewById(R.id.profileConductHeading), true);
+        ViewCompat.setAccessibilityHeading(opened.findViewById(R.id.profileActivityHeading), true);
         ViewCompat.setAccessibilityHeading(opened.findViewById(R.id.profileLatestHeading), true);
         ReportTracking reports = new ReportTracking(opened, uid);
         tracking = reports;
@@ -106,8 +110,8 @@ public final class ReporterProfileController {
         reports.setupIncidentToggle();
         opened.findViewById(R.id.profileIdentityRetry)
                 .setOnClickListener(view -> loadIdentity(opened, uid));
-        opened.findViewById(R.id.profileConductRetry)
-                .setOnClickListener(view -> loadConduct(opened, uid, false));
+        opened.findViewById(R.id.profileActivityRetry)
+                .setOnClickListener(view -> loadReportingActivity(opened, uid));
         opened.show();
         auth.addAuthStateListener(authListener);
 
@@ -121,7 +125,8 @@ public final class ReporterProfileController {
 
         reports.observeUnresolved();
         loadIdentity(opened, uid);
-        loadConduct(opened, uid, true);
+        reports.startLatest(null);
+        loadReportingActivity(opened, uid);
     }
 
     public void dismiss() {
@@ -296,69 +301,39 @@ public final class ReporterProfileController {
         });
     }
 
-    private void loadConduct(Dialog opened, String uid, boolean loadLatestReport) {
-        TextView statistics = opened.findViewById(R.id.profileConduct);
-        View retry = opened.findViewById(R.id.profileConductRetry);
+    private void loadReportingActivity(Dialog opened, String uid) {
+        int generation = ++activityLoadGeneration;
+        TextView feedback = opened.findViewById(R.id.profileActivityFeedback);
+        View retry = opened.findViewById(R.id.profileActivityRetry);
         retry.setVisibility(View.GONE);
-        statistics.setVisibility(View.VISIBLE);
-        statistics.setText(R.string.profile_loading);
-        conduct.getCurrentProfile(new ReporterConductRepository.ConductProfileCallback() {
-            @Override
-            public void onSuccess(ReporterConductProfile profile) {
-                if (!isCurrent(opened, uid)) {
-                    return;
-                }
-                showConduct(opened, profile, false);
-                if (!loadLatestReport) {
-                    return;
-                }
-                String reportId = profile.getLastReportId();
-                tracking.startLatest(reportId);
-            }
+        feedback.setVisibility(View.VISIBLE);
+        feedback.setText(R.string.profile_loading);
+        for (int id : new int[]{R.id.profileReportCount, R.id.profileResolvedCount,
+                R.id.profileEscalationCount}) {
+            ((TextView) opened.findViewById(id)).setText("");
+        }
 
-            @Override
-            public void onFailure(String message) {
-                if (isCurrent(opened, uid)) {
-                    conduct.getReference(uid).get(Source.CACHE).addOnCompleteListener(task -> {
-                        if (!isCurrent(opened, uid)) {
-                            return;
-                        }
-                        retry.setVisibility(View.VISIBLE);
-                        if (task.isSuccessful() && task.getResult().exists()
-                                && !task.getResult().getMetadata().hasPendingWrites()) {
-                            try {
-                                ReporterConductProfile cachedProfile =
-                                        ReporterConductProfile.fromDocument(task.getResult());
-                                showConduct(opened, cachedProfile, true);
-                                if (loadLatestReport) {
-                                    tracking.startLatest(cachedProfile.getLastReportId());
-                                }
-                                return;
-                            } catch (RuntimeException invalidProfile) {
-                                statistics.setText(message);
-                                if (loadLatestReport) {
-                                    tracking.startLatest(null);
-                                }
-                                return;
-                            }
-                        }
-                        statistics.setText(message);
-                        if (loadLatestReport) {
-                            tracking.startLatest(null);
-                        }
-                    });
-                }
+        repository.getReportingActivity(uid).addOnCompleteListener(task -> {
+            if (!isCurrent(opened, uid) || generation != activityLoadGeneration) {
+                return;
+            }
+            if (!task.isSuccessful()) {
+                Log.w("ReporterProfile", "Reporting activity reports query failed",
+                        task.getException());
+                feedback.setText(R.string.profile_activity_unavailable);
+                retry.setVisibility(View.VISIBLE);
+                return;
+            }
+            ReporterProfileRepository.ReportingActivity activity = task.getResult();
+            setCount(opened, R.id.profileReportCount, activity.totalReports);
+            setCount(opened, R.id.profileResolvedCount, activity.resolved);
+            if (activity.escalations != null) {
+                setCount(opened, R.id.profileEscalationCount, activity.escalations);
+                feedback.setVisibility(View.GONE);
+            } else {
+                feedback.setText(R.string.profile_escalation_count_unavailable);
             }
         });
-    }
-
-    private void showConduct(Dialog opened, ReporterConductProfile profile, boolean cached) {
-        setCount(opened, R.id.profileReportCount, profile.getTotalReports());
-        setCount(opened, R.id.profileRestrictionCount, profile.getTotalRestrictions());
-        setCount(opened, R.id.profileSuspensionCount, profile.getTotalSuspensions());
-        TextView feedback = opened.findViewById(R.id.profileConduct);
-        feedback.setText(cached ? context.getString(R.string.profile_cached) : "");
-        feedback.setVisibility(cached ? View.VISIBLE : View.GONE);
     }
 
     private void setCount(Dialog opened, int id, long count) {

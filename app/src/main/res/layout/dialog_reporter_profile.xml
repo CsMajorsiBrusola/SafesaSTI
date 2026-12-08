@@ -64,11 +64,11 @@
                 android:gravity="center_vertical">
 
                 <TextView
-                    android:id="@+id/profileConductHeading"
+                    android:id="@+id/profileActivityHeading"
                     style="@style/ReporterProfileHeading"
                     android:layout_width="0dp"
                     android:layout_weight="1"
-                    android:text="@string/profile_conduct" />
+                    android:text="@string/profile_activity" />
             </LinearLayout>
 
             <LinearLayout
@@ -91,34 +91,34 @@
                 <LinearLayout style="@style/ReporterProfileStat">
 
                     <TextView
-                        android:id="@+id/profileRestrictionCount"
+                        android:id="@+id/profileResolvedCount"
                         style="@style/ReporterProfileNumber" />
 
                     <TextView
                         style="@style/ReporterProfileStatLabel"
-                        android:text="@string/profile_stat_restrictions" />
+                        android:text="@string/profile_resolved" />
                 </LinearLayout>
 
                 <LinearLayout style="@style/ReporterProfileStat">
 
                     <TextView
-                        android:id="@+id/profileSuspensionCount"
+                        android:id="@+id/profileEscalationCount"
                         style="@style/ReporterProfileNumber" />
 
                     <TextView
                         style="@style/ReporterProfileStatLabel"
-                        android:text="@string/profile_stat_suspensions" />
+                        android:text="@string/profile_stat_escalations" />
                 </LinearLayout>
             </LinearLayout>
 
             <TextView
-                android:id="@+id/profileConduct"
+                android:id="@+id/profileActivityFeedback"
                 style="@style/ReporterProfileBody"
                 android:text="@string/profile_loading"
                 android:accessibilityLiveRegion="polite" />
 
             <TextView
-                android:id="@+id/profileConductRetry"
+                android:id="@+id/profileActivityRetry"
                 style="@style/ReporterProfileAction"
                 android:text="@string/profile_retry"
                 android:visibility="gone" />

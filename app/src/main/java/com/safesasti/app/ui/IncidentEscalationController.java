@@ -10,8 +10,6 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.os.CountDownTimer;
-import android.os.Handler;
-import android.os.Looper;
 import android.text.Editable;
 import android.text.SpannableString;
 import android.text.Spanned;
@@ -95,16 +93,17 @@ final class IncidentEscalationController {
     }
 
     private enum SubmissionState {
-        UNAVAILABLE, COOLDOWN, COOLDOWN_UNKNOWN, SUBMITTING, SUCCESS, FAILURE
+        UNAVAILABLE, COOLDOWN, COOLDOWN_UNKNOWN, SUBMITTING, FAILURE
     }
 
     private final Context context;
     private final IncidentEscalationRepository repository;
     private final Runnable requestMicrophonePermission;
-    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final VerificationDialogController loading;
+    private final SOSConfirmationDialogController confirmation;
+    private final Runnable onSubmitted;
     private Dialog dialog;
     private FirebaseAuth.AuthStateListener accountListener;
-    private Runnable dismissAfterSuccess;
     private Dialog pendingMicrophoneDialog;
     private DocumentSnapshot incident;
     private boolean confirmedIncident;
@@ -117,10 +116,14 @@ final class IncidentEscalationController {
     private boolean cooldownActive;
 
     IncidentEscalationController(Context context, IncidentEscalationRepository repository,
-                                 Runnable requestMicrophonePermission) {
+                                 Runnable requestMicrophonePermission, long confirmationTimeoutMs,
+                                 Runnable onSubmitted) {
         this.context = context;
         this.repository = repository;
         this.requestMicrophonePermission = requestMicrophonePermission;
+        this.onSubmitted = onSubmitted;
+        loading = new VerificationDialogController(context);
+        confirmation = new SOSConfirmationDialogController(context, confirmationTimeoutMs, () -> {});
     }
 
     static boolean isEligible(DocumentSnapshot report) {
@@ -286,6 +289,7 @@ final class IncidentEscalationController {
 
     void dismiss() {
         Dialog opened = dialog;
+        confirmation.dismiss();
         release();
         if (opened != null) {
             opened.dismiss();
@@ -293,14 +297,11 @@ final class IncidentEscalationController {
     }
 
     private void release() {
+        loading.dismiss();
         stopCountdown();
         if (accountListener != null) {
             FirebaseAuth.getInstance().removeAuthStateListener(accountListener);
             accountListener = null;
-        }
-        if (dismissAfterSuccess != null) {
-            mainHandler.removeCallbacks(dismissAfterSuccess);
-            dismissAfterSuccess = null;
         }
         dialog = null;
         if (recorder != null) {
@@ -316,7 +317,7 @@ final class IncidentEscalationController {
 
     private boolean canConfirm() {
         return IncidentEscalationRepository.isSubmissionEnabled() && dialog != null && !submissionInFlight
-                && submissionState != SubmissionState.SUCCESS && reason != null
+                && reason != null
                 && !recorder.isRecording() && isCurrentOwner(incident)
                 && (preparedSubmission != null || (confirmedIncident && !cooldownActive));
     }
@@ -340,6 +341,7 @@ final class IncidentEscalationController {
         stopCountdown();
         setDraftEditingEnabled(false);
         renderState(SubmissionState.SUBMITTING, 0);
+        loading.showSpinnerOnly();
         if (preparedSubmission != null) {
             submitPrepared(opened, report);
             return;
@@ -364,10 +366,12 @@ final class IncidentEscalationController {
         preparation.getTask().addOnCompleteListener(task -> {
                     if (!isCurrentDialog(opened, report)) {
                         submissionInFlight = false;
+                        loading.dismiss();
                         return;
                     }
                     if (!task.isSuccessful()) {
                         submissionInFlight = false;
+                        loading.dismiss();
                         setDraftEditingEnabled(true);
                         renderState(SubmissionState.FAILURE, 0);
                         return;
@@ -382,19 +386,15 @@ final class IncidentEscalationController {
     private void submitPrepared(Dialog opened, DocumentSnapshot report) {
         repository.submitEscalation(preparedSubmission).addOnCompleteListener(task -> {
             submissionInFlight = false;
+            loading.dismiss();
             if (!isCurrentDialog(opened, report)) {
                 return;
             }
             if (task.isSuccessful()) {
-                preparedSubmission = null;
-                renderState(SubmissionState.SUCCESS, 0);
-                Dialog completedDialog = dialog;
-                dismissAfterSuccess = () -> {
-                    if (dialog == completedDialog) {
-                        dismiss();
-                    }
-                };
-                mainHandler.postDelayed(dismissAfterSuccess, 1000L);
+                dismiss();
+                confirmation.show(R.string.escalation_submitted_title,
+                        R.string.escalation_submitted_message);
+                onSubmitted.run();
             } else {
                 // Retry the exact prepared payload and request ID after an uncertain result.
                 renderState(SubmissionState.FAILURE, 0);
@@ -468,7 +468,7 @@ final class IncidentEscalationController {
                     : EscalationCooldown.UNKNOWN_MILLIS;
         }
         cooldownActive = remaining > 0;
-        if (submissionInFlight || submissionState == SubmissionState.SUCCESS
+        if (submissionInFlight
                 || (submissionState == SubmissionState.FAILURE && preparedSubmission != null)) {
             updateConfirmation();
             return;
@@ -514,18 +514,14 @@ final class IncidentEscalationController {
             confirm.setText(R.string.escalation_confirm);
         }
         feedbackCard.setVisibility(state == SubmissionState.UNAVAILABLE
-                || state == SubmissionState.COOLDOWN ? View.GONE : View.VISIBLE);
+                || state == SubmissionState.COOLDOWN || state == SubmissionState.SUBMITTING
+                ? View.GONE : View.VISIBLE);
         switch (state) {
             case COOLDOWN:
+            case SUBMITTING:
                 break;
             case COOLDOWN_UNKNOWN:
                 feedback.setText(R.string.escalation_cooldown_unknown);
-                break;
-            case SUBMITTING:
-                feedback.setText(R.string.escalation_submitting);
-                break;
-            case SUCCESS:
-                feedback.setText(R.string.escalation_success);
                 break;
             case FAILURE:
                 feedback.setText(R.string.escalation_failure);

@@ -296,7 +296,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void setupReporterProfileAccess() {
         reporterProfileController = new ReporterProfileController(this,
-                () -> escalationMicrophonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO));
+                () -> escalationMicrophonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO),
+                CONFIRMATION_TIMEOUT_MS);
         reporterProfileButton = findViewById(R.id.btnReporterProfile);
         reporterProfileButton.setOnClickListener(view -> {
             if (canOpenReporterProfile()) {

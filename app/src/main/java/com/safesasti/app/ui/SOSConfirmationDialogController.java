@@ -9,6 +9,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.widget.TextView;
 
 import com.safesasti.app.R;
 
@@ -66,6 +67,10 @@ public class SOSConfirmationDialogController {
      * dialog is dismissed.
      */
     public void show() {
+        show(0, 0);
+    }
+
+    public void show(int titleRes, int messageRes) {
 
         // Dismiss any existing confirmation dialog to prevent stacking.
         dismiss();
@@ -77,6 +82,10 @@ public class SOSConfirmationDialogController {
 
         // Apply the custom confirmation dialog layout.
         dialog.setContentView(R.layout.dialog_sos_confirmation);
+        if (titleRes != 0) {
+            ((TextView) dialog.findViewById(R.id.submissionConfirmationTitle)).setText(titleRes);
+            ((TextView) dialog.findViewById(R.id.tvDispatchNotice)).setText(messageRes);
+        }
 
         // Allow dismissal when the user taps outside the dialog.
         dialog.setCanceledOnTouchOutside(true);

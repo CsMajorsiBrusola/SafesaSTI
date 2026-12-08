@@ -1,6 +1,7 @@
 package com.safesasti.app.data;
 
 import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.EventListener;
@@ -29,6 +30,39 @@ public final class ReporterProfileRepository {
                 .addSnapshotListener(MetadataChanges.INCLUDE, listener);
     }
 
+    public static final class ReportingActivity {
+        public final long totalReports;
+        public final long resolved;
+        public final Long escalations;
+
+        private ReportingActivity(long totalReports, long resolved, Long escalations) {
+            this.totalReports = totalReports;
+            this.resolved = resolved;
+            this.escalations = escalations;
+        }
+    }
+
+    public Task<ReportingActivity> getReportingActivity(String uid) {
+        return ownedReports(uid).get(Source.SERVER).onSuccessTask(snapshot -> {
+            long resolved = 0;
+            long escalations = 0;
+            boolean escalationCountKnown = true;
+            for (DocumentSnapshot report : snapshot) {
+                if ("resolved".equals(report.get("status"))) {
+                    resolved++;
+                }
+                Long count = IncidentEscalationRepository.summaryFromReport(report).getCount();
+                if (count == null || Long.MAX_VALUE - escalations < count) {
+                    escalationCountKnown = false;
+                } else {
+                    escalations += count;
+                }
+            }
+            return Tasks.forResult(new ReportingActivity(snapshot.size(), resolved,
+                    escalationCountKnown ? escalations : null));
+        });
+    }
+
     public Task<QuerySnapshot> getLatestReport(String uid) {
         return reportsFor(uid).limit(1).get();
     }
@@ -48,8 +82,10 @@ public final class ReporterProfileRepository {
     }
 
     private Query reportsFor(String uid) {
-        return firestore.collection("reports")
-                .whereEqualTo("reporterUid", uid)
-                .orderBy("createdAt", Query.Direction.DESCENDING);
+        return ownedReports(uid).orderBy("createdAt", Query.Direction.DESCENDING);
+    }
+
+    private Query ownedReports(String uid) {
+        return firestore.collection("reports").whereEqualTo("reporterUid", uid);
     }
 }

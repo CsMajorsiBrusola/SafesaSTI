@@ -65,6 +65,18 @@ An offline audible distress signaling feature designed for situations where indi
 - Category-specific reporting interface.
 - Submission retry without requiring another recording when reporting remains available.
 
+### Android Submission Feedback and Reporter Profile
+
+SOS and incident escalation share the same loading spinner and confirmation dialog. While the spinner is active, the app blocks duplicate submissions. After Firestore confirms an escalation, the app closes the escalation form and shows **Escalation Submitted**. An escalation failure closes the spinner and returns to the existing error and retry flow. The existing cooldown still applies.
+
+Reporter Profile shows **Reporting Activity** with **Total Reports**, **Resolved**, and **Escalations** alongside **Latest Emergency Report** and **Unresolved Incidents**. Lifetime restriction and suspension counts were removed from the profile display. If statistics fail to load, Reporting Activity shows its own error and Retry action. Incident lookup, SOS submission, and escalation run independently.
+
+#### Reporting Activity Firestore Reads
+
+Reporting Activity makes one server query on reports filtered by the signed-in reporter's UID. The app counts the returned reports, counts those with status `resolved`, and sums the recorded escalation counts. Legacy reports without an escalation summary contribute zero escalations.
+
+This replaces the escalation sum query that failed with `FAILED_PRECONDITION: The query requires an index.` The owner-filtered query works with existing rules and avoids the additional composite index. It reads one document per matching report on each refresh and can consume more Firestore reads than an indexed aggregation for reporters with long histories. Statistics use a one-time query and add no persistent listener.
+
 ### Reporter Conduct Management System (RCMS)
 
 SAFEsaSTI implements an automated Reporter Conduct Management System designed to discourage excessive reporting, prevent system abuse, and promote responsible use of campus emergency reporting resources.
@@ -449,6 +461,10 @@ The Rescue Beacon UX passed an additional 10 regression checks on a physical And
 - Playback-state synchronization.
 - Application lifecycle handling.
 - Compatibility with existing emergency reporting gestures.
+
+### Android Reporting Activity and Escalation Regression Testing
+
+All 11 manual regression tests passed. The debug and escalation test APKs built successfully, debug lint and all six existing unit tests passed, and `git diff --check` reported no whitespace errors.
 
 ### Firebase Cloud Messaging Integration Testing
 
