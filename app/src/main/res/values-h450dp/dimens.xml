@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="sos_idle_header_top_margin">48dp</dimen>
+    <dimen name="sos_idle_fire_clearance">28dp</dimen>
+    <dimen name="sos_idle_beacon_clearance">24dp</dimen>
+</resources>

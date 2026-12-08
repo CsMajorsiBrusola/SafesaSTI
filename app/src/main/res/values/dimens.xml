@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <dimen name="profile_incident_list_max_height">260dp</dimen>
+    <dimen name="sos_idle_header_top_margin">24dp</dimen>
+    <dimen name="sos_idle_fire_clearance">16dp</dimen>
+    <dimen name="sos_idle_beacon_clearance">12dp</dimen>
+    <dimen name="sos_idle_side_clearance">10dp</dimen>
 </resources>

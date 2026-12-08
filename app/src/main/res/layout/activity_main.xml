@@ -20,7 +20,7 @@
         android:clipToPadding="false"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="12dp"
+        android:paddingVertical="12dp"
         android:visibility="visible"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -33,11 +33,10 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="48dp"
             android:gravity="center"
-            android:text="DRAG RED BUTTON\n◄ MEDICAL  |  ▲ FIRE  |  SECURITY ►"
             android:textColor="#FFFFFF"
             android:textSize="18sp"
             android:textStyle="bold"
-            tools:ignore="HardcodedText" />
+            android:visibility="invisible" />
 
         <!--
         Rescue Beacon visual feedback.
@@ -62,6 +61,81 @@
             android:visibility="gone" />
 
         <TextView
+            android:id="@+id/tvIdleDragHint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentTop="true"
+            android:layout_centerHorizontal="true"
+            android:layout_marginTop="@dimen/sos_idle_header_top_margin"
+            android:gravity="center"
+            android:text="@string/sos_idle_drag_hint"
+            android:textColor="#FFFFFF"
+            android:textSize="20sp"
+            android:fontFamily="sans-serif"
+            android:textStyle="bold"
+            android:includeFontPadding="false"
+            android:breakStrategy="balanced" />
+
+        <TextView
+            android:id="@+id/tvIdleFire"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_above="@id/btnSos"
+            android:layout_centerHorizontal="true"
+            android:layout_marginBottom="@dimen/sos_idle_fire_clearance"
+            android:text="@string/sos_idle_fire"
+            android:textColor="#E0E0E0"
+            android:textSize="14sp" />
+
+        <androidx.appcompat.widget.AppCompatTextView
+            android:id="@+id/tvIdleMedical"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:layout_alignParentLeft="true"
+            android:layout_toLeftOf="@id/btnSos"
+            android:layout_marginRight="@dimen/sos_idle_side_clearance"
+            android:layout_centerVertical="true"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="@string/sos_idle_medical"
+            android:textColor="#E0E0E0"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="14sp"
+            app:autoSizeStepGranularity="1sp"
+            app:autoSizeTextType="uniform"
+            tools:ignore="RtlHardcoded" />
+
+        <androidx.appcompat.widget.AppCompatTextView
+            android:id="@+id/tvIdleSecurity"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:layout_alignParentRight="true"
+            android:layout_toRightOf="@id/btnSos"
+            android:layout_marginLeft="@dimen/sos_idle_side_clearance"
+            android:layout_centerVertical="true"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="@string/sos_idle_security"
+            android:textColor="#E0E0E0"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="14sp"
+            app:autoSizeStepGranularity="1sp"
+            app:autoSizeTextType="uniform"
+            tools:ignore="RtlHardcoded" />
+
+        <TextView
+            android:id="@+id/tvIdleBeaconHint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_below="@id/btnSos"
+            android:layout_centerHorizontal="true"
+            android:layout_marginTop="@dimen/sos_idle_beacon_clearance"
+            android:text="@string/sos_idle_beacon_hint"
+            android:textColor="#BDBDBD"
+            android:textSize="13sp" />
+
+        <!-- Draw the dragged SOS button over the idle instructions. -->
+        <TextView
             android:id="@+id/btnSos"
             android:layout_width="160dp"
             android:layout_height="160dp"
@@ -71,17 +145,62 @@
             android:text="SOS"
             android:textColor="#FFFFFF"
             android:textSize="32sp"
-            android:textStyle="bold"
+            android:fontFamily="sans-serif-medium"
+            android:textFontWeight="600"
+            android:letterSpacing="0.04"
+            tools:targetApi="28"
             tools:ignore="HardcodedText" />
+
+        <LinearLayout
+            android:id="@+id/shortcutEmergencyHotlines"
+            android:layout_width="56dp"
+            android:layout_height="wrap_content"
+            android:layout_above="@+id/tvFooterWarning"
+            android:layout_alignParentStart="true"
+            android:layout_marginBottom="28dp"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:visibility="invisible">
+
+            <ImageButton
+                android:id="@+id/btnEmergencyHotlines"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_reporter_profile_access"
+                android:contentDescription="@string/hotlines_open"
+                android:scaleType="center"
+                android:src="@drawable/ic_hotline_phone" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/shortcutReporterProfile"
+            android:layout_width="56dp"
+            android:layout_height="wrap_content"
+            android:layout_above="@+id/tvFooterWarning"
+            android:layout_alignParentEnd="true"
+            android:layout_marginBottom="28dp"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:visibility="invisible">
+
+            <ImageButton
+                android:id="@+id/btnReporterProfile"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_reporter_profile_access"
+                android:contentDescription="@string/profile_open"
+                android:scaleType="center"
+                android:src="@drawable/ic_reporter_profile" />
+        </LinearLayout>
 
         <!-- Footer Section -->
         <TextView
-            android:id="@+id/tvFooterWarning"
+            android:id="@id/tvFooterWarning"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_alignParentBottom="true"
-            android:layout_marginStart="24dp"
-            android:layout_marginEnd="24dp"
+            android:layout_marginStart="36dp"
+            android:layout_marginEnd="36dp"
             android:layout_marginBottom="16dp"
             android:gravity="center"
             android:text="False reports will be subject to disciplinary action in accordance with school policies."
@@ -257,19 +376,5 @@
             tools:ignore="HardcodedText" />
 
     </LinearLayout>
-
-    <ImageButton
-        android:id="@+id/btnReporterProfile"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:layout_alignParentTop="true"
-        android:layout_alignParentEnd="true"
-        android:layout_marginTop="4dp"
-        android:layout_marginEnd="8dp"
-        android:background="@drawable/bg_reporter_profile_access"
-        android:contentDescription="@string/profile_open"
-        android:scaleType="center"
-        android:src="@drawable/ic_reporter_profile"
-        android:visibility="invisible" />
 
 </RelativeLayout>

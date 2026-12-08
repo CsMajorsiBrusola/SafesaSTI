@@ -44,6 +44,7 @@ import com.safesasti.app.model.SOSMode;
 import com.safesasti.app.ui.AudioWaveformView;
 import com.safesasti.app.ui.RadialDragController;
 import com.safesasti.app.ui.ReportRateLimitController;
+import com.safesasti.app.ui.EmergencyHotlinesController;
 import com.safesasti.app.ui.ReporterProfileController;
 import com.safesasti.app.ui.RescueBeaconWaveView;
 import com.safesasti.app.ui.SOSConfirmationDialogController;
@@ -66,9 +67,6 @@ import com.safesasti.app.ui.VerificationDialogController;
  */
 public class MainActivity extends AppCompatActivity {
 
-    // Minimum drag distance required to select an emergency category.
-    private static final float DRAG_THRESHOLD = 150f;
-
     // Duration before the confirmation dialog automatically dismisses.
     private static final long CONFIRMATION_TIMEOUT_MS = 5000L;
 
@@ -89,11 +87,14 @@ public class MainActivity extends AppCompatActivity {
     // Manages reporting restrictions and cooldown synchronization.
     private ReportRateLimitController rateLimitController;
     private ReporterProfileController reporterProfileController;
-    private ImageButton reporterProfileButton;
+    private View reporterProfileShortcut;
+    private View emergencyHotlinesShortcut;
+    private EmergencyHotlinesController emergencyHotlinesController;
 
     // Visual feedback and existing header for the Rescue Beacon.
     private RescueBeaconWaveView rescueBeaconWaveView;
     private TextView beaconHeader;
+    private View[] idleGuidance;
     private boolean beaconReceiverRegistered;
 
     // Gives hold feedback priority over service playback animations.
@@ -273,7 +274,7 @@ public class MainActivity extends AppCompatActivity {
                 new VerificationDialogController(this);
 
         bindAndInitializeControllers();
-        setupReporterProfileAccess();
+        setupIdleShortcuts();
 
         setupActionButton();
 
@@ -294,41 +295,62 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void setupReporterProfileAccess() {
+    private void setupIdleShortcuts() {
         reporterProfileController = new ReporterProfileController(this,
                 () -> escalationMicrophonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO),
                 CONFIRMATION_TIMEOUT_MS);
-        reporterProfileButton = findViewById(R.id.btnReporterProfile);
-        reporterProfileButton.setOnClickListener(view -> {
-            if (canOpenReporterProfile()) {
+        findViewById(R.id.btnReporterProfile).setOnClickListener(view -> {
+            if (canOpenIdleShortcuts()) {
                 reporterProfileController.show();
             }
         });
 
+        emergencyHotlinesController = new EmergencyHotlinesController(this);
+        findViewById(R.id.btnEmergencyHotlines).setOnClickListener(view -> {
+            if (canOpenIdleShortcuts()) {
+                emergencyHotlinesController.show();
+            }
+        });
+
+        reporterProfileShortcut = findViewById(R.id.shortcutReporterProfile);
+        emergencyHotlinesShortcut = findViewById(R.id.shortcutEmergencyHotlines);
         View root = findViewById(R.id.rootLayout);
-        RelativeLayout.LayoutParams initial =
-                (RelativeLayout.LayoutParams) reporterProfileButton.getLayoutParams();
-        int topMargin = initial.topMargin;
-        int endMargin = initial.getMarginEnd();
-        ViewCompat.setOnApplyWindowInsetsListener(reporterProfileButton, (view, insets) -> {
+        View footer = findViewById(R.id.tvFooterWarning);
+        applyIdleShortcutInsets(root, footer, reporterProfileShortcut, false);
+        applyIdleShortcutInsets(root, footer, emergencyHotlinesShortcut, true);
+        ViewCompat.requestApplyInsets(root);
+    }
+
+    private void applyIdleShortcutInsets(View root, View footer, View shortcut, boolean atStart) {
+        RelativeLayout.LayoutParams initial = (RelativeLayout.LayoutParams) shortcut.getLayoutParams();
+        int bottomMargin = initial.bottomMargin;
+        int footerBottomMargin = ((RelativeLayout.LayoutParams) footer.getLayoutParams()).bottomMargin;
+        int sideMargin = atStart ? initial.getMarginStart() : initial.getMarginEnd();
+        ViewCompat.setOnApplyWindowInsetsListener(shortcut, (view, insets) -> {
             Insets safe = insets.getInsets(WindowInsetsCompat.Type.systemBars()
                     | WindowInsetsCompat.Type.displayCutout());
             boolean rtl = root.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
-            int safeEnd = rtl ? safe.left : safe.right;
-            int top = topMargin + Math.max(0, safe.top - root.getPaddingTop());
-            int end = endMargin + Math.max(0, safeEnd - root.getPaddingEnd());
+            int safeSide = atStart != rtl ? safe.left : safe.right;
+            int sidePadding = atStart ? root.getPaddingStart() : root.getPaddingEnd();
+            int bottom = Math.max(bottomMargin,
+                    safe.bottom - root.getPaddingBottom() - footerBottomMargin);
+            int side = sideMargin + Math.max(0, safeSide - sidePadding);
             RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) view.getLayoutParams();
-            if (params.topMargin != top || params.getMarginEnd() != end) {
-                params.topMargin = top;
-                params.setMarginEnd(end);
+            int currentSide = atStart ? params.getMarginStart() : params.getMarginEnd();
+            if (params.bottomMargin != bottom || currentSide != side) {
+                params.bottomMargin = bottom;
+                if (atStart) {
+                    params.setMarginStart(side);
+                } else {
+                    params.setMarginEnd(side);
+                }
                 view.setLayoutParams(params);
             }
             return insets;
         });
-        ViewCompat.requestApplyInsets(root);
     }
 
-    private boolean canOpenReporterProfile() {
+    private boolean canOpenIdleShortcuts() {
         return currentState == AppState.IDLE && !categoryPreviewActive && !beaconHoldInProgress
                 && !rescueBeaconController.isActive();
     }
@@ -366,6 +388,13 @@ public class MainActivity extends AppCompatActivity {
                 findViewById(R.id.tvHeaderTitle);
 
         beaconHeader = headerHint;
+        idleGuidance = new View[] {
+                findViewById(R.id.tvIdleDragHint),
+                findViewById(R.id.tvIdleMedical),
+                findViewById(R.id.tvIdleFire),
+                findViewById(R.id.tvIdleSecurity),
+                findViewById(R.id.tvIdleBeaconHint)
+        };
 
         rescueBeaconWaveView =
                 findViewById(R.id.viewRescueBeaconWave);
@@ -473,7 +502,9 @@ public class MainActivity extends AppCompatActivity {
         // Initialize radial emergency category selection.
         dragController = new RadialDragController(
                 sosButton,
-                DRAG_THRESHOLD,
+                findViewById(R.id.tvIdleMedical),
+                findViewById(R.id.tvIdleFire),
+                findViewById(R.id.tvIdleSecurity),
                 new RadialDragController.DragListener() {
 
                     /**
@@ -1268,13 +1299,28 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        if (reporterProfileButton != null) {
-            boolean available = canOpenReporterProfile();
-            reporterProfileButton.setVisibility(available ? View.VISIBLE : View.INVISIBLE);
+        if (reporterProfileShortcut != null) {
+            boolean available = canOpenIdleShortcuts();
+            int visibility = available ? View.VISIBLE : View.INVISIBLE;
+            reporterProfileShortcut.setVisibility(visibility);
+            emergencyHotlinesShortcut.setVisibility(visibility);
             if (!available) {
                 reporterProfileController.dismiss();
+                emergencyHotlinesController.dismiss();
             }
         }
+
+        RescueBeaconService.BeaconState state = rescueBeaconController.getCurrentState();
+        boolean idle = currentState == AppState.IDLE;
+        boolean restricted = isReportingRestricted();
+        boolean beaconActive = state != RescueBeaconService.BeaconState.INACTIVE;
+        boolean showIdleGuidance = idle && !categoryPreviewActive && !beaconHoldInProgress
+                && !beaconActive && !restricted;
+        for (View label : idleGuidance) {
+            label.setVisibility(showIdleGuidance ? View.VISIBLE : View.INVISIBLE);
+        }
+        boolean showStatusHeader = idle && (restricted || categoryPreviewActive || beaconActive);
+        beaconHeader.setVisibility(showStatusHeader ? View.VISIBLE : View.INVISIBLE);
 
         // Display Rescue Beacon animations only in the idle interface.
         if (currentState != AppState.IDLE) {
@@ -1283,9 +1329,6 @@ public class MainActivity extends AppCompatActivity {
 
             return;
         }
-
-        RescueBeaconService.BeaconState state =
-                rescueBeaconController.getCurrentState();
 
         // Preserve hold and playback animation behavior.
         if (beaconHoldInProgress) {
@@ -1306,7 +1349,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         // Preserve the RCMS countdown during reporting restrictions.
-        if (isReportingRestricted()) {
+        if (restricted) {
 
             themeStyler.updateCooldownTimer(
                     rateLimitController.getRemainingCooldownMillis(),
@@ -1321,19 +1364,8 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        // Display the appropriate Rescue Beacon header.
-        if (state != RescueBeaconService.BeaconState.INACTIVE) {
-
-            beaconHeader.setText(
-                    "RESCUE BEACON ACTIVE"
-            );
-
-        } else {
-
-            beaconHeader.setText(
-                    "DRAG RED BUTTON\n"
-                            + "◄ MEDICAL  |  ▲ FIRE  |  SECURITY ►"
-            );
+        if (beaconActive) {
+            beaconHeader.setText("RESCUE BEACON ACTIVE");
         }
     }
 
@@ -1444,6 +1476,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onStop() {
 
         reporterProfileController.dismiss();
+        emergencyHotlinesController.dismiss();
 
         if (beaconReceiverRegistered) {
 
@@ -1496,6 +1529,10 @@ public class MainActivity extends AppCompatActivity {
 
         if (reporterProfileController != null) {
             reporterProfileController.dismiss();
+        }
+
+        if (emergencyHotlinesController != null) {
+            emergencyHotlinesController.dismiss();
         }
 
         // Release RCMS resources before other controller cleanup.

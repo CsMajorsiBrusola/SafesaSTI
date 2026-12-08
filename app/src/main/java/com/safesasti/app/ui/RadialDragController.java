@@ -3,12 +3,16 @@ package com.safesasti.app.ui;
 import android.annotation.SuppressLint;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.Layout;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.widget.TextView;
 
 import com.safesasti.app.model.SOSMode;
+
+import java.util.EnumMap;
 
 /**
  * Manages radial drag gestures used to select and activate
@@ -50,7 +54,7 @@ public class RadialDragController {
 
         /**
          * Called when the user releases the draggable view
-         * beyond the required activation threshold.
+         * within a category label's activation region.
          *
          * @param mode Selected emergency category.
          */
@@ -78,14 +82,11 @@ public class RadialDragController {
     // Listener receiving radial drag interaction events.
     private final DragListener listener;
 
-    // Minimum drag distance required to activate an emergency category.
-    private final float dragThreshold;
+    private final EnumMap<SOSMode, TextView> categoryLabels = new EnumMap<>(SOSMode.class);
+    private final float activationTolerance;
 
-    // Minimum drag distance required to preview an emergency category.
-    private final float previewThreshold;
-
-    // Maximum permitted displacement from the initial position.
-    private final float maxDragRadius;
+    // Computed from the current label positions when a gesture starts.
+    private float maxDragRadius;
 
     // Maximum finger movement permitted during a long press.
     private final float touchSlop;
@@ -127,30 +128,32 @@ public class RadialDragController {
     private SOSMode lastHoveredMode = null;
 
     /**
-     * Initializes the radial drag controller with its required
-     * movement thresholds and interaction listener.
-     *
-     * <p>Sets the preview threshold to 40 pixels and limits the
-     * maximum drag radius to twice the activation threshold.
+     * Initializes the radial drag controller with the category labels.
+     * The labels and draggable view share the same parent.
      *
      * <p>Retrieves Android's scaled touch slop to distinguish
      * intentional dragging from minor finger movements.
      *
      * @param draggableView View that responds to drag gestures.
-     * @param dragThreshold Minimum activation distance in pixels.
+     * @param medicalLabel Rendered label for the left drag region.
+     * @param fireLabel Rendered label for the upward drag region.
+     * @param securityLabel Rendered label for the right drag region.
      * @param listener Callback receiving drag interaction events.
      */
     public RadialDragController(
             View draggableView,
-            float dragThreshold,
+            TextView medicalLabel,
+            TextView fireLabel,
+            TextView securityLabel,
             DragListener listener
     ) {
 
         this.draggableView = draggableView;
-        this.dragThreshold = dragThreshold;
-        this.previewThreshold = 40f;
-        this.maxDragRadius = dragThreshold * 2.0f;
         this.listener = listener;
+        categoryLabels.put(SOSMode.MEDICAL, medicalLabel);
+        categoryLabels.put(SOSMode.FIRERESCUE, fireLabel);
+        categoryLabels.put(SOSMode.SECURITY, securityLabel);
+        activationTolerance = 16 * draggableView.getResources().getDisplayMetrics().density;
 
         this.touchSlop = ViewConfiguration
                 .get(draggableView.getContext())
@@ -224,7 +227,7 @@ public class RadialDragController {
      *
      * <p>An emergency category is activated only when reporting
      * gestures are enabled and the user releases the draggable
-     * view at or beyond the activation threshold.
+     * view within a label's activation region.
      *
      * <p>The Rescue Beacon remains available independently
      * of emergency reporting restrictions.
@@ -254,6 +257,7 @@ public class RadialDragController {
                     // Store the original position of the draggable view.
                     initialX = v.getX();
                     initialY = v.getY();
+                    updateMaxDragRadius();
 
                     positionInitialized = true;
 
@@ -323,27 +327,20 @@ public class RadialDragController {
 
                         dx *= scale;
                         dy *= scale;
-
-                        distance = maxDragRadius;
                     }
 
                     // Update the draggable view's position.
                     v.setX(initialX + dx);
                     v.setY(initialY + dy);
 
-                    // Restore the neutral interface when the view
-                    // remains within the preview threshold.
-                    if (distance < previewThreshold) {
+                    SOSMode currentMode = getModeAtPosition(dx, dy);
+                    if (currentMode == null) {
 
                         lastHoveredMode = null;
 
                         listener.onNeutralZone();
 
                     } else {
-
-                        // Determine the emergency category based
-                        // on the current drag direction.
-                        SOSMode currentMode = getModeFromAngle(dx, dy);
 
                         // Provide haptic feedback only when entering
                         // a different emergency selection zone.
@@ -410,26 +407,16 @@ public class RadialDragController {
                         return true;
                     }
 
-                    // Calculate the final displacement of the draggable view.
-                    float finalDx = v.getX() - initialX;
-                    float finalDy = v.getY() - initialY;
-
-                    float finalDistance =
-                            (float) Math.hypot(finalDx, finalDy);
-
-                    // Activate an emergency category only when the
-                    // user intentionally releases the view beyond
-                    // the required activation threshold.
-                    if (event.getActionMasked() == MotionEvent.ACTION_UP
+                    SOSMode releasedMode = event.getActionMasked() == MotionEvent.ACTION_UP
                             && isDragging
-                            && finalDistance >= dragThreshold) {
+                            ? getModeAtPosition(v.getX() - initialX, v.getY() - initialY)
+                            : null;
+                    if (releasedMode != null) {
 
                         // Restore the view before entering reporting mode.
                         resetPositionImmediate();
 
-                        listener.onModeTriggered(
-                                getModeFromAngle(finalDx, finalDy)
-                        );
+                        listener.onModeTriggered(releasedMode);
 
                     } else {
 
@@ -601,6 +588,39 @@ public class RadialDragController {
 
         draggableView.setX(initialX);
         draggableView.setY(initialY);
+    }
+
+    private void updateMaxDragRadius() {
+        float centerX = initialX + draggableView.getWidth() / 2f;
+        float centerY = initialY + draggableView.getHeight() / 2f;
+        maxDragRadius = 0f;
+        for (TextView label : categoryLabels.values()) {
+            float targetX = label.getX() + label.getWidth() / 2f;
+            float targetY = label.getY() + label.getHeight() / 2f;
+            maxDragRadius = Math.max(maxDragRadius,
+                    (float) Math.hypot(targetX - centerX, targetY - centerY));
+        }
+        maxDragRadius += activationTolerance;
+    }
+
+    private SOSMode getModeAtPosition(float dx, float dy) {
+        SOSMode mode = getModeFromAngle(dx, dy);
+        TextView label = categoryLabels.get(mode);
+        Layout textLayout = label.getLayout();
+        if (textLayout == null || textLayout.getLineCount() == 0) {
+            return null;
+        }
+
+        // Compare the centers in parent coordinates. Use the text width because
+        // the side label views stretch to fill the space beside the SOS button.
+        float centerX = initialX + dx + draggableView.getWidth() / 2f;
+        float centerY = initialY + dy + draggableView.getHeight() / 2f;
+        float targetX = label.getX() + label.getWidth() / 2f;
+        float targetY = label.getY() + label.getHeight() / 2f;
+        float halfWidth = Math.min(textLayout.getLineWidth(0), label.getWidth()) / 2f;
+        float halfHeight = textLayout.getHeight() / 2f;
+        return Math.abs(centerX - targetX) <= halfWidth + activationTolerance
+                && Math.abs(centerY - targetY) <= halfHeight + activationTolerance ? mode : null;
     }
 
     /**

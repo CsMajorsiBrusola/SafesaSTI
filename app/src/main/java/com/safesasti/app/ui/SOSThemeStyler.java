@@ -31,9 +31,6 @@ public class SOSThemeStyler {
     // Shared background and instructional header.
     private static final String IDLE_BG = "#1E1E1E";
 
-    private static final String IDLE_HINT =
-            "DRAG RED BUTTON\n◄ MEDICAL  |  ▲ FIRE  |  SECURITY ►";
-
     // Instructional headers for reporting restrictions.
     private static final String RESTRICTED_HINT =
             "REPORTING RESTRICTED";
@@ -123,8 +120,7 @@ public class SOSThemeStyler {
     /**
      * Applies the default idle appearance of the application.
      *
-     * <p>Restores the neutral background color and displays
-     * instructions for selecting an emergency category.
+     * <p>Restores the neutral background color.
      *
      * <p>Prevents ordinary idle state transitions from overwriting
      * an active reporting restriction theme.
@@ -139,8 +135,6 @@ public class SOSThemeStyler {
         rootLayout.setBackgroundColor(
                 Color.parseColor(IDLE_BG)
         );
-
-        tvHeaderHint.setText(IDLE_HINT);
     }
 
     /**
@@ -148,7 +142,7 @@ public class SOSThemeStyler {
      * SOS button is within the neutral zone or a gesture is canceled.
      *
      * <p>Reuses the idle theme because both states share
-     * the same background color and instructional message.
+     * the same background color.
      *
      * <p>Retains the restricted appearance when reporting
      * privileges are temporarily unavailable.
@@ -291,7 +285,7 @@ public class SOSThemeStyler {
                 originalSosTint
         );
 
-        // Restore the default background and swipe instructions.
+        // Restore the default background.
         applyIdleTheme();
     }
 

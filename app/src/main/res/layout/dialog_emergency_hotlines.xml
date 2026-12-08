@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_profile_surface"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/hotlinesTitle"
+            style="@style/ReporterProfileTitle"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:text="@string/hotlines_title" />
+
+        <ImageButton
+            android:id="@+id/hotlinesClose"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_reporter_profile_access"
+            android:contentDescription="@string/hotlines_close"
+            android:scaleType="center"
+            android:src="@drawable/ic_profile_close" />
+    </LinearLayout>
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/ReporterProfileBody"
+                android:text="@string/hotlines_instruction" />
+
+            <LinearLayout
+                android:id="@+id/hotlineEntries"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="vertical" />
+
+            <TextView
+                style="@style/ReporterProfileBody"
+                android:layout_marginTop="12dp"
+                android:text="@string/hotlines_warning"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

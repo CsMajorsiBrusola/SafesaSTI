@@ -1,4 +1,23 @@
 <resources>
+    <string name="hotlines_open">Open emergency hotlines</string>
+    <string name="hotlines_title">Emergency Hotlines</string>
+    <string name="hotlines_close">Close emergency hotlines</string>
+    <string name="hotlines_instruction">Select a hotline to open your phone dialer.</string>
+    <string name="hotlines_warning">For genuine emergencies only. Misuse of emergency hotlines may be subject to legal penalties.</string>
+    <string name="hotline_national">National Emergency Hotline</string>
+    <string name="hotline_fire">Bureau of Fire Protection Cainta</string>
+    <string name="hotline_police">Cainta Municipal Police Station</string>
+    <string name="hotline_unverified">Official number pending</string>
+    <string name="hotline_entry_description">%1$s, %2$s</string>
+    <string name="hotline_dialer_unavailable">No compatible phone dialer is available.</string>
+    <string name="hotline_national_number" translatable="false">911</string>
+    <string name="hotline_fire_number" translatable="false">0945-571-9109</string>
+    <string name="hotline_police_number" translatable="false">0928-656-0366</string>
+    <string name="sos_idle_drag_hint">Drag SOS to request assistance</string>
+    <string name="sos_idle_medical">Medical</string>
+    <string name="sos_idle_fire">Fire &amp; Rescue</string>
+    <string name="sos_idle_security">Security</string>
+    <string name="sos_idle_beacon_hint">Hold for Rescue Beacon</string>
     <string name="read_and_accept_terms">Read and accept terms</string>
     <string name="user_id_label">User ID</string>
     <string name="profile_open">Open reporter profile</string>

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="sos_idle_side_clearance">20dp</dimen>
+</resources>
